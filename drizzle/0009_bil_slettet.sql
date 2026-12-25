@@ -1,0 +1,1 @@
+ALTER TABLE "vehicle" ADD COLUMN "slettet" timestamp with time zone;

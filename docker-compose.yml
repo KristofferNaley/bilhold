@@ -1,0 +1,37 @@
+name: bilhold
+
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      UPLOAD_DIR: /data/uploads
+    ports:
+      # Bare på denne maskinen. Sett en omvendt proxy med HTTPS foran.
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-3013}:3000"
+    volumes:
+      - uploads:/data/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: bilhold
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Sett POSTGRES_PASSWORD i .env}
+      POSTGRES_DB: bilhold
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      # Over TCP: den midlertidige serveren under første oppstart lytter bare på socket
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "bilhold"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  uploads:
+  db:

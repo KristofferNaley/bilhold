@@ -1,0 +1,258 @@
+@import "tailwindcss";
+
+@custom-variant dark (@media (prefers-color-scheme: dark));
+
+/* Grafisk profil «Servicehefte». Alle farger står her. Mørk modus er utledet av den samme paletten. */
+:root {
+  color-scheme: light dark;
+  --bg: #f4efe6;
+  --flate: #fffdf8;
+  --kant: #ddd3c2;
+  --kant-sterk: #c3b7a0;
+  --tekst: #23211d;
+  --dempet: #5e574c;
+  --accent: #9a3f1d;
+  --accent-hover: #6e2b12;
+  --accent-tekst: #ffffff;
+  --accent-mykt: #f1e2d8;
+  --accent-lenke: #9a3f1d;
+  --sidebar: #23211d;
+  --valgt: var(--accent-mykt);
+  --valgt-tekst: var(--tekst);
+  --hendelse: #9a3f1d;
+  --lopende: #8a6100;
+  --ok: #2f5a22;
+  --ok-flate: #e2eedc;
+  --advarsel: #6e4e00;
+  --advarsel-flate: #f8ebc8;
+  --feil: #8c2a1a;
+  --feil-flate: #f6ddd6;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #171613;
+    --flate: #201e1a;
+    --kant: #38342c;
+    --kant-sterk: #514c41;
+    --tekst: #f4efe6;
+    --dempet: #b8b0a1;
+    --accent: #e9b197;
+    --accent-hover: #f2c7b2;
+    --accent-tekst: #23211d;
+    --accent-mykt: #3b2b22;
+    --accent-lenke: #e9b197;
+    --sidebar: #1d1b18;
+    --hendelse: #e9b197;
+    --lopende: #dcb45c;
+    --ok: #a9d39a;
+    --ok-flate: #24331d;
+    --advarsel: #e8c56a;
+    --advarsel-flate: #3a3014;
+    --feil: #f0a494;
+    --feil-flate: #40211a;
+  }
+}
+
+/* Mørk sidemeny og topplinje i begge modi */
+.sidemeny {
+  --kant: #3d3a33;
+  --kant-sterk: #57524a;
+  --tekst: #f4efe6;
+  --dempet: #c4bcad;
+  --accent: #e9b197;
+  --accent-hover: #f2c7b2;
+  --accent-tekst: #23211d;
+  --accent-lenke: #e9b197;
+  --valgt: #e9b197;
+  --valgt-tekst: #23211d;
+  color: var(--tekst);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-flate: var(--flate);
+  --color-sidebar: var(--sidebar);
+  --color-kant: var(--kant);
+  --color-kant-sterk: var(--kant-sterk);
+  --color-tekst: var(--tekst);
+  --color-dempet: var(--dempet);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-tekst: var(--accent-tekst);
+  --color-accent-mykt: var(--accent-mykt);
+  --color-accent-lenke: var(--accent-lenke);
+  --color-valgt: var(--valgt);
+  --color-valgt-tekst: var(--valgt-tekst);
+  --color-ok-flate: var(--ok-flate);
+  --color-advarsel-flate: var(--advarsel-flate);
+  --color-feil-flate: var(--feil-flate);
+  --color-hendelse: var(--hendelse);
+  --color-lopende: var(--lopende);
+  --color-advarsel: var(--advarsel);
+  --color-ok: var(--ok);
+  --color-feil: var(--feil);
+  --font-sans: var(--font-plex), var(--font-plex-ext), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-fraunces), var(--font-fraunces-ext), ui-serif, Georgia, serif;
+  --radius-lg: 0.625rem;
+  --radius-xl: 0.625rem;
+  --radius-2xl: 0.625rem;
+}
+
+/* Fraunces bare i overskrifter og hovedtall (.tall) */
+@layer base {
+  h1,
+  h2 {
+    font-family: var(--font-display);
+  }
+}
+
+@layer components {
+  .tall {
+    font-family: var(--font-display);
+    font-weight: 700;
+  }
+  .input {
+    @apply block w-full rounded-lg border border-dempet bg-flate px-3 py-2.5 text-base text-tekst shadow-sm
+      placeholder:text-dempet focus:border-accent focus:ring-2 focus:ring-accent/30 focus:outline-none disabled:opacity-60;
+  }
+  .label {
+    @apply mb-1 block text-sm font-medium text-tekst;
+  }
+  .hint {
+    @apply mt-1 block text-xs text-dempet;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-tekst bg-flate px-4 py-2.5 text-sm
+      font-semibold text-tekst hover:bg-kant/50 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold
+      text-accent-tekst hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .btn-danger {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-feil/40 bg-flate px-3 py-2 text-sm
+      font-medium text-feil hover:bg-feil-flate;
+  }
+  .card {
+    @apply rounded-2xl border border-kant bg-flate p-5;
+  }
+  .h2 {
+    @apply text-[17px] font-semibold;
+  }
+  .muted {
+    @apply text-dempet;
+  }
+  .lenke {
+    @apply text-accent-lenke underline-offset-2 hover:underline;
+  }
+}
+
+/* Synlig tastaturfokus på lenker, knapper og sammendrag */
+:where(a, button, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Kategorimerker. Bompenger og parkering har hver sin farge. */
+.kat {
+  color: var(--k);
+  background: color-mix(in srgb, var(--k) 14%, var(--flate));
+}
+.kat-service {
+  --k: #5b4b8a;
+}
+.kat-reparasjon {
+  --k: #9b2f4a;
+}
+.kat-dekk {
+  --k: #2f5277;
+}
+.kat-eu_kontroll {
+  --k: #2f5a22;
+}
+.kat-forsikring {
+  --k: #1f5c6e;
+}
+.kat-aarsavgift {
+  --k: #4d5560;
+}
+.kat-drivstoff {
+  --k: #55621a;
+}
+.kat-lading {
+  --k: #14605a;
+}
+.kat-garasjeleie {
+  --k: #8a4a12;
+}
+.kat-abonnement {
+  --k: #7a3372;
+}
+.kat-bompenger {
+  --k: #6e4e00;
+}
+.kat-parkering {
+  --k: #2c6148;
+}
+.kat-tilbehor {
+  --k: #5e574c;
+}
+.kat-annet {
+  --k: #5e574c;
+}
+@media (prefers-color-scheme: dark) {
+  .kat-service {
+    --k: #b9a8e8;
+  }
+  .kat-reparasjon {
+    --k: #f0a0b4;
+  }
+  .kat-dekk {
+    --k: #9cc0ea;
+  }
+  .kat-eu_kontroll {
+    --k: #a9d39a;
+  }
+  .kat-forsikring {
+    --k: #8fcfe0;
+  }
+  .kat-aarsavgift {
+    --k: #b9c2ce;
+  }
+  .kat-drivstoff {
+    --k: #c6d37a;
+  }
+  .kat-lading {
+    --k: #86d3ca;
+  }
+  .kat-garasjeleie {
+    --k: #e8b07a;
+  }
+  .kat-abonnement {
+    --k: #e3a3da;
+  }
+  .kat-bompenger {
+    --k: #e8c56a;
+  }
+  .kat-parkering {
+    --k: #93d0b0;
+  }
+  .kat-tilbehor {
+    --k: #c4bcad;
+  }
+  .kat-annet {
+    --k: #c4bcad;
+  }
+}

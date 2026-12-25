@@ -1,0 +1,38 @@
+{
+  "_kommentar": "Syntetisk eksempel bygget etter OpenAPI-skjemaet KjoretoydataResponse (Enkeltoppslag). Ikke et ekte kjøretøy.",
+  "kjoretoydataListe": [
+    {
+      "kjoretoyId": { "kjennemerke": "EB12345", "understellsnummer": "WVWZZZAUZKW000001" },
+      "forstegangsregistrering": { "registrertForstegangNorgeDato": "2019-06-14" },
+      "kjennemerke": [{ "kjennemerke": "EB 12345" }],
+      "registrering": {
+        "registreringsstatus": { "kodeVerdi": "REGISTRERT", "kodeBeskrivelse": "Registrert" },
+        "registrertForstegangPaEierskap": "2022-04-01T22:30:00Z",
+        "fomTidspunkt": "2022-04-01T22:30:00Z"
+      },
+      "godkjenning": {
+        "forstegangsGodkjenning": { "forstegangRegistrertDato": "2019-03-02" },
+        "tekniskGodkjenning": {
+          "kjoretoyklassifisering": { "beskrivelse": "Personbil (M1)" },
+          "tekniskeData": {
+            "generelt": {
+              "merke": [{ "merke": "VOLKSWAGEN", "merkeKode": "5750" }],
+              "handelsbetegnelse": ["GOLF"],
+              "typebetegnelse": "AU"
+            },
+            "miljodata": {
+              "miljoOgdrivstoffGruppe": [
+                { "drivstoffKodeMiljodata": { "kodeVerdi": "1", "kodeNavn": "Bensin" } },
+                { "drivstoffKodeMiljodata": { "kodeVerdi": "5", "kodeNavn": "Elektrisk" } }
+              ]
+            },
+            "motorOgDrivverk": {
+              "motor": [{ "drivstoff": [{ "drivstoffKode": { "kodeNavn": "Bensin" } }] }]
+            }
+          }
+        }
+      },
+      "periodiskKjoretoyKontroll": { "kontrollfrist": "2027-03-02", "sistGodkjent": "2025-02-20" }
+    }
+  ]
+}

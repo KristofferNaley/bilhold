@@ -1,0 +1,1631 @@
+{
+  "id": "68b36b88-dcf7-4530-892c-7a18950ea8b6",
+  "prevId": "96ecb696-819e-445e-ad1a-9759789d7958",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.app_user": {
+      "name": "app_user",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "epost": {
+          "name": "epost",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "navn": {
+          "name": "navn",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "passord_hash": {
+          "name": "passord_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "er_admin": {
+          "name": "er_admin",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "aktiv": {
+          "name": "aktiv",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "session_versjon": {
+          "name": "session_versjon",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "sist_innlogget": {
+          "name": "sist_innlogget",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "opprettet": {
+          "name": "opprettet",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "app_user_epost_unique": {
+          "name": "app_user_epost_unique",
+          "columns": [
+            "epost"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.attachment": {
+      "name": "attachment",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "vehicle_id": {
+          "name": "vehicle_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "entry_id": {
+          "name": "entry_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "filsti": {
+          "name": "filsti",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "thumb_filsti": {
+          "name": "thumb_filsti",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "type": {
+          "name": "type",
+          "type": "vedlegg_type",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mime": {
+          "name": "mime",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "storrelse": {
+          "name": "storrelse",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "originalnavn": {
+          "name": "originalnavn",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dokumenttype": {
+          "name": "dokumenttype",
+          "type": "dokumenttype",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "opprettet": {
+          "name": "opprettet",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "attachment_vehicle_idx": {
+          "name": "attachment_vehicle_idx",
+          "columns": [
+            {
+              "expression": "vehicle_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "attachment_entry_idx": {
+          "name": "attachment_entry_idx",
+          "columns": [
+            {
+              "expression": "entry_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "attachment_vehicle_id_vehicle_id_fk": {
+          "name": "attachment_vehicle_id_vehicle_id_fk",
+          "tableFrom": "attachment",
+          "columnsFrom": [
+            "vehicle_id"
+          ],
+          "tableTo": "vehicle",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "attachment_entry_id_entry_id_fk": {
+          "name": "attachment_entry_id_entry_id_fk",
+          "tableFrom": "attachment",
+          "columnsFrom": [
+            "entry_id"
+          ],
+          "tableTo": "entry",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "set null"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.entry": {
+      "name": "entry",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "vehicle_id": {
+          "name": "vehicle_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dato": {
+          "name": "dato",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dato_presisjon": {
+          "name": "dato_presisjon",
+          "type": "dato_presisjon",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'dag'"
+        },
+        "km": {
+          "name": "km",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "kategori": {
+          "name": "kategori",
+          "type": "kategori",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "belop": {
+          "name": "belop",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "verksted": {
+          "name": "verksted",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "notat": {
+          "name": "notat",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "kilde": {
+          "name": "kilde",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "opprettet": {
+          "name": "opprettet",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "entry_vehicle_dato_idx": {
+          "name": "entry_vehicle_dato_idx",
+          "columns": [
+            {
+              "expression": "vehicle_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "dato",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "entry_vehicle_id_vehicle_id_fk": {
+          "name": "entry_vehicle_id_vehicle_id_fk",
+          "tableFrom": "entry",
+          "columnsFrom": [
+            "vehicle_id"
+          ],
+          "tableTo": "vehicle",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.invitasjon": {
+      "name": "invitasjon",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "notat": {
+          "name": "notat",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "opprettet_av": {
+          "name": "opprettet_av",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "utloper": {
+          "name": "utloper",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "brukt_av": {
+          "name": "brukt_av",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "brukt_tidspunkt": {
+          "name": "brukt_tidspunkt",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "opprettet": {
+          "name": "opprettet",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "invitasjon_opprettet_av_app_user_id_fk": {
+          "name": "invitasjon_opprettet_av_app_user_id_fk",
+          "tableFrom": "invitasjon",
+          "columnsFrom": [
+            "opprettet_av"
+          ],
+          "tableTo": "app_user",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "invitasjon_brukt_av_app_user_id_fk": {
+          "name": "invitasjon_brukt_av_app_user_id_fk",
+          "tableFrom": "invitasjon",
+          "columnsFrom": [
+            "brukt_av"
+          ],
+          "tableTo": "app_user",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "set null"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "invitasjon_token_hash_unique": {
+          "name": "invitasjon_token_hash_unique",
+          "columns": [
+            "token_hash"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.oauth_client": {
+      "name": "oauth_client",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "navn": {
+          "name": "navn",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "redirect_uris": {
+          "name": "redirect_uris",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "opprettet": {
+          "name": "opprettet",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.oauth_code": {
+      "name": "oauth_code",
+      "schema": "",
+      "columns": {
+        "kode_hash": {
+          "name": "kode_hash",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "client_id": {
+          "name": "client_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "redirect_uri": {
+          "name": "redirect_uri",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "code_challenge": {
+          "name": "code_challenge",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "utloper": {
+          "name": "utloper",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "opprettet": {
+          "name": "opprettet",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "oauth_code_client_id_oauth_client_id_fk": {
+          "name": "oauth_code_client_id_oauth_client_id_fk",
+          "tableFrom": "oauth_code",
+          "columnsFrom": [
+            "client_id"
+          ],
+          "tableTo": "oauth_client",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "oauth_code_user_id_app_user_id_fk": {
+          "name": "oauth_code_user_id_app_user_id_fk",
+          "tableFrom": "oauth_code",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "tableTo": "app_user",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.oauth_token": {
+      "name": "oauth_token",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "client_id": {
+          "name": "client_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "access_hash": {
+          "name": "access_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "access_utloper": {
+          "name": "access_utloper",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "refresh_hash": {
+          "name": "refresh_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "refresh_utloper": {
+          "name": "refresh_utloper",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sist_brukt": {
+          "name": "sist_brukt",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "opprettet": {
+          "name": "opprettet",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "oauth_token_access_uq": {
+          "name": "oauth_token_access_uq",
+          "columns": [
+            {
+              "expression": "access_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "oauth_token_refresh_uq": {
+          "name": "oauth_token_refresh_uq",
+          "columns": [
+            {
+              "expression": "refresh_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "oauth_token_client_id_oauth_client_id_fk": {
+          "name": "oauth_token_client_id_oauth_client_id_fk",
+          "tableFrom": "oauth_token",
+          "columnsFrom": [
+            "client_id"
+          ],
+          "tableTo": "oauth_client",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "oauth_token_user_id_app_user_id_fk": {
+          "name": "oauth_token_user_id_app_user_id_fk",
+          "tableFrom": "oauth_token",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "tableTo": "app_user",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.odometer_reading": {
+      "name": "odometer_reading",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "vehicle_id": {
+          "name": "vehicle_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "entry_id": {
+          "name": "entry_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "dato": {
+          "name": "dato",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "km": {
+          "name": "km",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kilde": {
+          "name": "kilde",
+          "type": "odometer_kilde",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "opprettet": {
+          "name": "opprettet",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "odometer_vehicle_idx": {
+          "name": "odometer_vehicle_idx",
+          "columns": [
+            {
+              "expression": "vehicle_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "km",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "odometer_entry_uq": {
+          "name": "odometer_entry_uq",
+          "columns": [
+            {
+              "expression": "entry_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"odometer_reading\".\"entry_id\" is not null",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "odometer_reading_vehicle_id_vehicle_id_fk": {
+          "name": "odometer_reading_vehicle_id_vehicle_id_fk",
+          "tableFrom": "odometer_reading",
+          "columnsFrom": [
+            "vehicle_id"
+          ],
+          "tableTo": "vehicle",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "odometer_reading_entry_id_entry_id_fk": {
+          "name": "odometer_reading_entry_id_entry_id_fk",
+          "tableFrom": "odometer_reading",
+          "columnsFrom": [
+            "entry_id"
+          ],
+          "tableTo": "entry",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.opplastingslenke": {
+      "name": "opplastingslenke",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vehicle_id": {
+          "name": "vehicle_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "entry_id": {
+          "name": "entry_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "dokumenttype": {
+          "name": "dokumenttype",
+          "type": "dokumenttype",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "utloper": {
+          "name": "utloper",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "antall_filer": {
+          "name": "antall_filer",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "opprettet": {
+          "name": "opprettet",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "opplastingslenke_user_id_app_user_id_fk": {
+          "name": "opplastingslenke_user_id_app_user_id_fk",
+          "tableFrom": "opplastingslenke",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "tableTo": "app_user",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "opplastingslenke_vehicle_id_vehicle_id_fk": {
+          "name": "opplastingslenke_vehicle_id_vehicle_id_fk",
+          "tableFrom": "opplastingslenke",
+          "columnsFrom": [
+            "vehicle_id"
+          ],
+          "tableTo": "vehicle",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "opplastingslenke_entry_id_entry_id_fk": {
+          "name": "opplastingslenke_entry_id_entry_id_fk",
+          "tableFrom": "opplastingslenke",
+          "columnsFrom": [
+            "entry_id"
+          ],
+          "tableTo": "entry",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "set null"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "opplastingslenke_token_hash_unique": {
+          "name": "opplastingslenke_token_hash_unique",
+          "columns": [
+            "token_hash"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.reminder": {
+      "name": "reminder",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "vehicle_id": {
+          "name": "vehicle_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "intervall_km": {
+          "name": "intervall_km",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "intervall_mnd": {
+          "name": "intervall_mnd",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sist_utfort_dato": {
+          "name": "sist_utfort_dato",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sist_utfort_km": {
+          "name": "sist_utfort_km",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "aktiv": {
+          "name": "aktiv",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "opprettet": {
+          "name": "opprettet",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "reminder_vehicle_idx": {
+          "name": "reminder_vehicle_idx",
+          "columns": [
+            {
+              "expression": "vehicle_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "reminder_vehicle_id_vehicle_id_fk": {
+          "name": "reminder_vehicle_id_vehicle_id_fk",
+          "tableFrom": "reminder",
+          "columnsFrom": [
+            "vehicle_id"
+          ],
+          "tableTo": "vehicle",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.slettet_oppforing": {
+      "name": "slettet_oppforing",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "vehicle_id": {
+          "name": "vehicle_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "entry_id": {
+          "name": "entry_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "data": {
+          "name": "data",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vedlegg_ider": {
+          "name": "vedlegg_ider",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slettet_av": {
+          "name": "slettet_av",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "slettet": {
+          "name": "slettet",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "slettet_oppforing_vehicle_idx": {
+          "name": "slettet_oppforing_vehicle_idx",
+          "columns": [
+            {
+              "expression": "vehicle_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "slettet_oppforing_vehicle_id_vehicle_id_fk": {
+          "name": "slettet_oppforing_vehicle_id_vehicle_id_fk",
+          "tableFrom": "slettet_oppforing",
+          "columnsFrom": [
+            "vehicle_id"
+          ],
+          "tableTo": "vehicle",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "slettet_oppforing_slettet_av_app_user_id_fk": {
+          "name": "slettet_oppforing_slettet_av_app_user_id_fk",
+          "tableFrom": "slettet_oppforing",
+          "columnsFrom": [
+            "slettet_av"
+          ],
+          "tableTo": "app_user",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "set null"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.valuation": {
+      "name": "valuation",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "vehicle_id": {
+          "name": "vehicle_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dato": {
+          "name": "dato",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "estimert_verdi": {
+          "name": "estimert_verdi",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kilde": {
+          "name": "kilde",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "opprettet": {
+          "name": "opprettet",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "valuation_vehicle_dato_idx": {
+          "name": "valuation_vehicle_dato_idx",
+          "columns": [
+            {
+              "expression": "vehicle_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "dato",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "valuation_vehicle_id_vehicle_id_fk": {
+          "name": "valuation_vehicle_id_vehicle_id_fk",
+          "tableFrom": "valuation",
+          "columnsFrom": [
+            "vehicle_id"
+          ],
+          "tableTo": "vehicle",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.vehicle": {
+      "name": "vehicle",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "regnr": {
+          "name": "regnr",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "understellsnummer": {
+          "name": "understellsnummer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "merke": {
+          "name": "merke",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "modell": {
+          "name": "modell",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "aarsmodell": {
+          "name": "aarsmodell",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "drivstofftype": {
+          "name": "drivstofftype",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "kjopsdato": {
+          "name": "kjopsdato",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "kjopspris": {
+          "name": "kjopspris",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "start_km": {
+          "name": "start_km",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "start_km_anslag": {
+          "name": "start_km_anslag",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "salgsdato": {
+          "name": "salgsdato",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "avslutning": {
+          "name": "avslutning",
+          "type": "avslutning",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "salgspris": {
+          "name": "salgspris",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "slutt_km": {
+          "name": "slutt_km",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "slutt_km_anslag": {
+          "name": "slutt_km_anslag",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "notat": {
+          "name": "notat",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "selger": {
+          "name": "selger",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "kjoper": {
+          "name": "kjoper",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bruktimportert": {
+          "name": "bruktimportert",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tilbehor": {
+          "name": "tilbehor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "serviceavtale": {
+          "name": "serviceavtale",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tidligere_skader": {
+          "name": "tidligere_skader",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "hovedbilde_id": {
+          "name": "hovedbilde_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "svv_snapshot": {
+          "name": "svv_snapshot",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "svv_hentet": {
+          "name": "svv_hentet",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "eu_frist": {
+          "name": "eu_frist",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "eu_sist_godkjent": {
+          "name": "eu_sist_godkjent",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "svv_status": {
+          "name": "svv_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "svv_avregistrert": {
+          "name": "svv_avregistrert",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "opprettet": {
+          "name": "opprettet",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "oppdatert": {
+          "name": "oppdatert",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "vehicle_regnr_idx": {
+          "name": "vehicle_regnr_idx",
+          "columns": [
+            {
+              "expression": "regnr",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "vehicle_hovedbilde_id_attachment_id_fk": {
+          "name": "vehicle_hovedbilde_id_attachment_id_fk",
+          "tableFrom": "vehicle",
+          "columnsFrom": [
+            "hovedbilde_id"
+          ],
+          "tableTo": "attachment",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "set null"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.vehicle_member": {
+      "name": "vehicle_member",
+      "schema": "",
+      "columns": {
+        "vehicle_id": {
+          "name": "vehicle_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rolle": {
+          "name": "rolle",
+          "type": "bil_rolle",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "opprettet": {
+          "name": "opprettet",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "vehicle_member_user_idx": {
+          "name": "vehicle_member_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "vehicle_member_vehicle_id_vehicle_id_fk": {
+          "name": "vehicle_member_vehicle_id_vehicle_id_fk",
+          "tableFrom": "vehicle_member",
+          "columnsFrom": [
+            "vehicle_id"
+          ],
+          "tableTo": "vehicle",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "vehicle_member_user_id_app_user_id_fk": {
+          "name": "vehicle_member_user_id_app_user_id_fk",
+          "tableFrom": "vehicle_member",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "tableTo": "app_user",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {
+        "vehicle_member_vehicle_id_user_id_pk": {
+          "name": "vehicle_member_vehicle_id_user_id_pk",
+          "columns": [
+            "vehicle_id",
+            "user_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {
+    "public.avslutning": {
+      "name": "avslutning",
+      "schema": "public",
+      "values": [
+        "solgt",
+        "vraket"
+      ]
+    },
+    "public.dato_presisjon": {
+      "name": "dato_presisjon",
+      "schema": "public",
+      "values": [
+        "dag",
+        "maaned",
+        "aar",
+        "eierperiode"
+      ]
+    },
+    "public.dokumenttype": {
+      "name": "dokumenttype",
+      "schema": "public",
+      "values": [
+        "kjopekontrakt",
+        "salgskontrakt",
+        "vognkort",
+        "kontrollseddel",
+        "tilstandsrapport",
+        "servicehefte",
+        "faktura",
+        "kvittering",
+        "forsikring",
+        "annet"
+      ]
+    },
+    "public.kategori": {
+      "name": "kategori",
+      "schema": "public",
+      "values": [
+        "service",
+        "reparasjon",
+        "dekk",
+        "eu_kontroll",
+        "forsikring",
+        "aarsavgift",
+        "drivstoff",
+        "parkering_bompenger",
+        "tilbehor",
+        "annet"
+      ]
+    },
+    "public.odometer_kilde": {
+      "name": "odometer_kilde",
+      "schema": "public",
+      "values": [
+        "manuell",
+        "oppforing"
+      ]
+    },
+    "public.bil_rolle": {
+      "name": "bil_rolle",
+      "schema": "public",
+      "values": [
+        "eier",
+        "redigerer",
+        "leser"
+      ]
+    },
+    "public.vedlegg_type": {
+      "name": "vedlegg_type",
+      "schema": "public",
+      "values": [
+        "bilde",
+        "pdf"
+      ]
+    }
+  },
+  "schemas": {},
+  "views": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}
