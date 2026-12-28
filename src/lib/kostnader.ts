@@ -6,7 +6,7 @@
 import { KATEGORI_GRUPPE, KATEGORIER, KOSTNADSGRUPPER, type DatoPresisjon, type Kategori, type Kostnadsgruppe } from "./kategorier";
 import { etAarTilbake } from "./calc/kostnadsgrupper";
 
-export const FANER = ["hendelser", "lopende", "alle"] as const;
+export const FANER = ["oversikt", "hendelser", "lopende", "alle"] as const;
 export type Fane = (typeof FANER)[number];
 
 export interface KostnadRad {
@@ -39,14 +39,14 @@ export function iPeriode(dato: string, p: Periode, idag: string): boolean {
 }
 
 export function lesFane(v: string | undefined): Fane {
-  return (FANER as readonly string[]).includes(v ?? "") ? (v as Fane) : "hendelser";
+  return (FANER as readonly string[]).includes(v ?? "") ? (v as Fane) : "oversikt";
 }
 
 export function lesKategori(v: string | undefined): Kategori | null {
   return (KATEGORIER as readonly string[]).includes(v ?? "") ? (v as Kategori) : null;
 }
 
-export const gruppeForFane = (f: Fane): Kostnadsgruppe | null => (f === "alle" ? null : f === "hendelser" ? "hendelse" : "lopende");
+export const gruppeForFane = (f: Fane): Kostnadsgruppe | null => (f === "alle" || f === "oversikt" ? null : f === "hendelser" ? "hendelse" : "lopende");
 
 export function raderIFane(rader: readonly KostnadRad[], fane: Fane): KostnadRad[] {
   const g = gruppeForFane(fane);
@@ -105,8 +105,9 @@ export interface FaneSum {
   antall: number;
 }
 
+/** Summene til listefanene. Oversikten viser det samme som «Alle» og har ingen egen sum. */
 export function faneSummer(rader: readonly KostnadRad[]): FaneSum[] {
-  return FANER.map((fane) => {
+  return FANER.filter((f) => f !== "oversikt").map((fane) => {
     const r = raderIFane(rader, fane);
     return { fane, belop: r.reduce((a, x) => a + x.belop, 0), antall: r.length };
   });

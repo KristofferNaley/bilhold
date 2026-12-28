@@ -1,8 +1,5 @@
 import type { MaanedSum } from "@/lib/calc/kostnadsgrupper";
-import { dato, kr } from "@/lib/format";
-
-const MND_KORT = ["jan", "feb", "mar", "apr", "mai", "jun", "jul", "aug", "sep", "okt", "nov", "des"];
-const MND_LANG = ["januar", "februar", "mars", "april", "mai", "juni", "juli", "august", "september", "oktober", "november", "desember"];
+import { MND_KORT, MND_LANG, dato, kr } from "@/lib/format";
 
 /**
  * Søylediagram per måned for én kategori (bompenger). Siste måned er delvis hvis `delvisTil` er satt.

@@ -2,7 +2,7 @@
 /** Lagring og sletting av forsikringsavtaler. Reglene ligger i lib/forsikring-tjenester.ts. */
 import { revalidatePath } from "next/cache";
 import { krevBruker } from "@/lib/auth";
-import { endreAvtale, opprettAvtale, pauseFastKostnad, settAvtaleSomFastKostnad, slettAvtale, type AvtaleInput } from "@/lib/forsikring-tjenester";
+import { lagreAvtaleMedKostnad, slettAvtale, type AvtaleInput } from "@/lib/forsikring-tjenester";
 import { dato } from "@/lib/format";
 import * as s from "@/lib/skjema";
 import type { SkjemaState } from "@/components/Skjema";
@@ -26,15 +26,16 @@ export async function lagreAvtale(_p: SkjemaState, f: FormData): Promise<SkjemaS
       egenandel: s.belop(f, "egenandel", "Egenandel"),
       fornyelse: s.dato(f, "fornyelse", "Fornyelsesdato"),
       betaling: s.tekst(f, "betaling") as AvtaleInput["betaling"],
+      tfaBelop: s.belop(f, "tfa_belop", "Trafikkforsikringsavgift"),
+      tfaFrekvens: s.tekst(f, "tfa_frekvens") as AvtaleInput["tfaFrekvens"],
+      tfaIPremien: f.get("tfa_i_premien") === "1",
     };
     const fastKostnad = f.get("fast_kostnad") === "1";
     // Sjekkes før lagring, så en feil her ikke etterlater en halvferdig avtale
     if (fastKostnad && (!data.premie || !data.betaling || !(data.fornyelse || data.fraDato))) {
-      throw new s.Valideringsfeil("For å legge premien inn som fast kostnad må premie, betalingsfrekvens og fornyelsesdato være fylt ut.");
+      throw new s.Valideringsfeil("For å legge premien inn som fast kostnad må premie, betalingsfrekvens og fornyelsesdato være fylt ut. Fjern haken for å lagre avtalen uten.");
     }
-    const a = id ? await endreAvtale(bruker.id, vehicleId, id, data) : await opprettAvtale(bruker.id, vehicleId, data);
-    if (fastKostnad) await settAvtaleSomFastKostnad(bruker.id, vehicleId, a.id);
-    else await pauseFastKostnad(bruker.id, vehicleId, a.id);
+    const a = await lagreAvtaleMedKostnad(bruker.id, vehicleId, id, data, fastKostnad);
     revalidatePath("/", "layout");
     return { ok: a.fraDato ? `Avtalen fra ${dato(a.fraDato)} er lagret.` : "Avtalen er lagret." };
   });

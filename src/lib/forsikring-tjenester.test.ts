@@ -55,8 +55,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("forsikringsavtaler (database)",
     await f.settAvtaleSomFastKostnad(u, bil, a.id);
     const b = await f.opprettAvtale(u, bil, { selskap: "B", fraDato: bytte, ...kr });
     await f.settAvtaleSomFastKostnad(u, bil, b.id);
-    // A sin post skulle startet ved fornyelsen, som er etter byttet
-    expect(await post(a.id)).toMatchObject({ aktiv: false, sluttDato: leggTilDager(bytte, -1) });
+    expect(await post(a.id)).toMatchObject({ aktiv: true, startDato: leggTilMnd(idag, -3), sluttDato: leggTilDager(bytte, -1) });
     expect(await post(b.id)).toMatchObject({ aktiv: true, startDato: bytte, sluttDato: null, belop: 100_000, beskrivelse: "Forsikring B" });
     await f.endreAvtale(u, bil, b.id, { fraDato: leggTilDager(bytte, 5) });
     expect(await post(b.id)).toMatchObject({ startDato: leggTilDager(bytte, 5) });
@@ -72,5 +71,62 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("forsikringsavtaler (database)",
     await f.settAvtaleSomFastKostnad(u, bil, a.id, leggTilDager(idag, 3));
     expect(await post(a.id)).toMatchObject({ startDato: idag, belop: 200_000 });
     expect(await db.select().from(s.entry).where(eq(s.entry.vehicleId, bil))).toHaveLength(1);
+  });
+
+  const foert = async () =>
+    (await db.select().from(s.entry).where(eq(s.entry.vehicleId, bil)).orderBy(s.entry.dato, s.entry.kategori)).map((e) => [e.kategori, e.dato, e.belop]);
+  const fra = leggTilMnd(iDag(), -2);
+  const trekk = [fra, leggTilMnd(fra, 1), leggTilMnd(fra, 2)];
+  const avtale = { selskap: "A", fraDato: fra, premie: 1_200_000, betaling: "maanedlig" as const };
+
+  it("en avtale som er i gang føres fra avtalens start uten at noe må velges", async () => {
+    await f.lagreAvtaleMedKostnad(u, bil, null, avtale);
+    expect(await foert()).toEqual(trekk.map((d) => ["forsikring", d, 100_000]));
+  });
+
+  it("trekk som er ført for hånd, telles ikke to ganger", async () => {
+    await db.insert(s.entry).values({ vehicleId: bil, dato: trekk[1]!, kategori: "forsikring", belop: 99_000 });
+    await f.lagreAvtaleMedKostnad(u, bil, null, avtale);
+    expect(await foert()).toEqual([["forsikring", trekk[1], 99_000], ["forsikring", trekk[2], 100_000]]);
+  });
+
+  it("avgiften skilles ut av premien, også for tidligere trekk, og kan endres og fjernes", async () => {
+    const a = await f.lagreAvtaleMedKostnad(u, bil, null, avtale);
+    await f.lagreAvtaleMedKostnad(u, bil, a.id, { tfaBelop: 30_000, tfaFrekvens: "maanedlig" });
+    expect(await foert()).toEqual(trekk.flatMap((d) => [["forsikring", d, 70_000], ["aarsavgift", d, 30_000]]));
+    await f.lagreAvtaleMedKostnad(u, bil, a.id, { tfaBelop: 240_000, tfaFrekvens: "aarlig" });
+    expect(await foert()).toEqual(trekk.flatMap((d) => [["forsikring", d, 80_000], ["aarsavgift", d, 20_000]]));
+    await f.lagreAvtaleMedKostnad(u, bil, a.id, { tfaIPremien: false });
+    expect(await foert()).toEqual(trekk.flatMap((d) => [["forsikring", d, 100_000], ["aarsavgift", d, 20_000]]));
+    await f.lagreAvtaleMedKostnad(u, bil, a.id, { tfaBelop: null, tfaFrekvens: null });
+    expect(await foert()).toEqual(trekk.map((d) => ["forsikring", d, 100_000]));
+  });
+
+  it("ny premie gjelder bare kommende trekk", async () => {
+    const a = await f.lagreAvtaleMedKostnad(u, bil, null, { ...avtale, tfaBelop: 30_000, tfaFrekvens: "maanedlig" });
+    await f.lagreAvtaleMedKostnad(u, bil, a.id, { premie: 2_400_000 });
+    expect(await foert()).toEqual(trekk.flatMap((d) => [["forsikring", d, 70_000], ["aarsavgift", d, 30_000]]));
+    const poster = await db.select().from(s.gjentakendePost).where(eq(s.gjentakendePost.forsikringsavtaleId, a.id));
+    expect(poster.map((p) => [p.kategori, p.belop]).sort()).toEqual([["aarsavgift", 30_000], ["forsikring", 170_000]]);
+  });
+
+  it("en kostnad på pause blir stående på pause, og et valg i skjemaet går foran", async () => {
+    const a = await f.lagreAvtaleMedKostnad(u, bil, null, avtale, false);
+    expect(await foert()).toEqual([]);
+    await f.lagreAvtaleMedKostnad(u, bil, a.id, {}, true);
+    await f.lagreAvtaleMedKostnad(u, bil, a.id, {}, false);
+    await f.lagreAvtaleMedKostnad(u, bil, a.id, { premie: 2_400_000 });
+    expect(await post(a.id)).toMatchObject({ aktiv: false, belop: 100_000 });
+  });
+
+  it("en solgt bil får ikke trekk etter salget", async () => {
+    await db.update(s.vehicle).set({ salgsdato: trekk[1]! }).where(eq(s.vehicle.id, bil));
+    await f.lagreAvtaleMedKostnad(u, bil, null, avtale);
+    expect((await foert()).map((x) => x[1])).toEqual(trekk.slice(0, 2));
+  });
+
+  it("avgiften må ha måned eller år, og være lavere enn premien den er en del av", async () => {
+    await expect(f.opprettAvtale(u, bil, { ...avtale, tfaBelop: 30_000 })).rejects.toThrow("per måned eller per år");
+    await expect(f.opprettAvtale(u, bil, { ...avtale, tfaBelop: 300_000, tfaFrekvens: "maanedlig" })).rejects.toThrow("like høy som premien");
   });
 });

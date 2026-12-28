@@ -21,6 +21,10 @@
   --valgt-tekst: var(--tekst);
   --hendelse: #9a3f1d;
   --lopende: #8a6100;
+  /* Postgrupper i månedsvisningen. Valgt så de kan skilles ved fargeblindhed */
+  --faste: #1f86a8;
+  --bruk: #b5830f;
+  --verksted: #b5304f;
   --ok: #2f5a22;
   --ok-flate: #e2eedc;
   --advarsel: #6e4e00;
@@ -44,6 +48,9 @@
     --sidebar: #1d1b18;
     --hendelse: #e9b197;
     --lopende: #dcb45c;
+    --faste: #2f9fc4;
+    --bruk: #b98a1f;
+    --verksted: #d85f7a;
     --ok: #a9d39a;
     --ok-flate: #24331d;
     --advarsel: #e8c56a;
@@ -88,6 +95,9 @@
   --color-feil-flate: var(--feil-flate);
   --color-hendelse: var(--hendelse);
   --color-lopende: var(--lopende);
+  --color-faste: var(--faste);
+  --color-bruk: var(--bruk);
+  --color-verksted: var(--verksted);
   --color-advarsel: var(--advarsel);
   --color-ok: var(--ok);
   --color-feil: var(--feil);
