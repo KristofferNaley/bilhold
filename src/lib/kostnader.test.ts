@@ -16,11 +16,11 @@ const r = (kategori: KostnadRad["kategori"], dato: string, belop: number, o: Par
 });
 
 const data = [
-  r("dekk", "2026-11-04", 45_000, { verksted: "Eksempeldekk" }),
+  r("dekk", "2026-11-12", 60_000, { verksted: "Eksempeldekk" }),
   r("service", "2025-03-01", 500_000),
   r("bompenger", "2026-12-05", 30_000, { verksted: "SkyttelPASS" }),
-  r("bompenger", "2026-12-10", 43_900, { verksted: "SkyttelPASS" }),
-  r("bompenger", "2026-11-01", 91_500, { verksted: "SkyttelPASS", datoPresisjon: "maaned" }),
+  r("bompenger", "2026-12-10", 20_000, { verksted: "SkyttelPASS" }),
+  r("bompenger", "2026-11-01", 80_000, { verksted: "SkyttelPASS", datoPresisjon: "maaned" }),
   r("parkering", "2026-12-07", 9_900, { notat: "P-hus" }),
 ];
 
@@ -50,9 +50,9 @@ describe("faner", () => {
   });
   it("summer per fane", () => {
     expect(faneSummer(data).map((f) => [f.fane, f.belop])).toEqual([
-      ["hendelser", 545_000],
-      ["lopende", 175_300],
-      ["alle", 720_300],
+      ["hendelser", 560_000],
+      ["lopende", 139_900],
+      ["alle", 699_900],
     ]);
   });
   it("lister bompenger og parkering som to kategorier", () => {
@@ -65,8 +65,8 @@ describe("perMaaned (bare for én kategori)", () => {
   it("slår sammen per måned og merker anslått dato", () => {
     const m = perMaaned(bom);
     expect(m.map((x) => [x.maaned, x.belop, x.antall, x.harEksaktDato])).toEqual([
-      ["2026-12", 73_900, 2, true],
-      ["2026-11", 91_500, 1, false],
+      ["2026-12", 50_000, 2, true],
+      ["2026-11", 80_000, 1, false],
     ]);
     expect(m[0]!.sisteDato).toBe("2026-12-10");
     expect(m[0]!.kilder).toEqual(["SkyttelPASS"]);

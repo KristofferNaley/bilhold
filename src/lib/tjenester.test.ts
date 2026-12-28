@@ -19,7 +19,7 @@ describe("normaliserDato", () => {
     expect(normaliserDato("2023-03-17", "maaned", null)).toBe("2023-03-01");
     expect(normaliserDato("2023-03", "maaned", null)).toBe("2023-03-01");
     expect(normaliserDato("2023", "aar", null)).toBe("2023-01-01");
-    expect(normaliserDato(null, "eierperiode", "2022-12-28")).toBe("2022-12-28");
+    expect(normaliserDato(null, "eierperiode", "2021-03-15")).toBe("2021-03-15");
     expect(normaliserDato("2024-05-05", "dag", null)).toBe("2024-05-05");
   });
   it("krever dato eller kjøpsdato", () => {

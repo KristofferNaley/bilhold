@@ -78,6 +78,6 @@ describe("datoMedPresisjon", () => {
     expect(datoMedPresisjon("2024-03-07", "dag")).toBe("07.03.2024");
     expect(datoMedPresisjon("2024-03-01", "maaned")).toBe("mars 2024");
     expect(datoMedPresisjon("2024-01-01", "aar")).toBe("2024");
-    expect(datoMedPresisjon("2022-12-28", "eierperiode")).toBe("i eierperioden");
+    expect(datoMedPresisjon("2021-03-15", "eierperiode")).toBe("i eierperioden");
   });
 });

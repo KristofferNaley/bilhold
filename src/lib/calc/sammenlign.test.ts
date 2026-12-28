@@ -12,20 +12,20 @@ const bilData = (o: Partial<Parameters<typeof bilokonomi>[0]> = {}, vurderinger:
 
 describe("bilKolonne", () => {
   it("regner verditap per år og kr/km totalt når verdivurdering finnes", () => {
-    const k = bilKolonne({ id: 1, navn: "Kona", kjopspris: 40_000_000, kjopsdato: "2024-12-20", okonomi: bilData({}, [{ dato: "2026-12-01", estimertVerdi: 30_000_000 }]), kmEstimat: { kmPerAar: 15_000, grunnlag: "siste_12_mnd", fraDato: "", tilDato: "", km: 15000, dager: 365 } });
+    const k = bilKolonne({ id: 1, navn: "Elbil A", kjopspris: 40_000_000, kjopsdato: "2024-12-20", okonomi: bilData({}, [{ dato: "2026-12-01", estimertVerdi: 30_000_000 }]), kmEstimat: { kmPerAar: 15_000, grunnlag: "siste_12_mnd", fraDato: "", tilDato: "", km: 15000, dager: 365 } });
     expect(k.verditapPerAar.verdi).toBe(5_000_000); // 10 mill øre på 2 år
     expect(k.krPerKmTotalt.verdi).not.toBeNull();
     expect(k.storsteKategori).toBe("service");
   });
   it("gir «ikke beregnet» (null, aldri 0) uten verdivurdering på aktiv bil", () => {
-    const k = bilKolonne({ id: 1, navn: "Kona", kjopspris: 40_000_000, kjopsdato: "2024-12-20", okonomi: bilData(), kmEstimat: null });
+    const k = bilKolonne({ id: 1, navn: "Elbil A", kjopspris: 40_000_000, kjopsdato: "2024-12-20", okonomi: bilData(), kmEstimat: null });
     expect(k.verditapPerAar).toEqual({ verdi: null, mangler: "verdivurdering" });
     expect(k.krPerKmTotalt).toEqual({ verdi: null, mangler: "verdivurdering" });
     expect(k.kmPerAar).toEqual({ verdi: null, mangler: "km" });
   });
   it("mangler salgspris på solgt bil gir «salgspris»", () => {
     const o = bilData({ salgsdato: "2026-06-01", salgspris: null, sluttKm: 40_000 });
-    const k = bilKolonne({ id: 2, navn: "Golf", kjopspris: 40_000_000, kjopsdato: "2024-12-20", okonomi: o, kmEstimat: null });
+    const k = bilKolonne({ id: 2, navn: "Bil B", kjopspris: 40_000_000, kjopsdato: "2024-12-20", okonomi: o, kmEstimat: null });
     expect(k.verditapPerAar).toEqual({ verdi: null, mangler: "salgspris" });
   });
   it("mangler kjøpspris og kjøpsdato gir egne mangler", () => {
