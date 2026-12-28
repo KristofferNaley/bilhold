@@ -54,7 +54,10 @@ const STIER = {
   ),
   k_forsikring: <path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z" />,
   k_aarsavgift: <path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6" />,
-  k_drivstoff: <path d="M13 3L5 14h6l-1 7 8-11h-6z" />,
+  k_drivstoff: <path d="M5 20V5a1 1 0 011-1h7a1 1 0 011 1v15M3 20h13M8 7.5h3v3H8zM14 12h1.5a1.5 1.5 0 011.5 1.5V16a1.5 1.5 0 003 0V9l-3-3" />,
+  k_lading: <path d="M13 3L5 14h6l-1 7 8-11h-6z" />,
+  k_garasjeleie: <path d="M3 20V10l9-6 9 6v10M7 20v-8h10v8M7 16h10" />,
+  k_abonnement: <path d="M17 3l4 4-4 4M21 7H7a4 4 0 00-4 4v1M7 21l-4-4 4-4M3 17h14a4 4 0 004-4v-1" />,
   k_bompenger: <path d="M4 20L8 4M20 20L16 4M12 5v3M12 11v3M12 17v3" />,
   k_parkering: <path d="M5 3h14v18H5zM10 17V7h3a3 3 0 010 6h-3" />,
   k_tilbehor: <path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8" />,
@@ -82,7 +85,7 @@ export function Ikon({ navn, storrelse = 18, className }: { navn: IkonNavn; stor
   );
 }
 
-/** Ikon for en kategori. Bompenger og parkering har hvert sitt. */
+/** Ikon for en kategori. Alle kategorier må ha en `k_`-sti over, ellers feiler typesjekken. */
 export function KategoriIkon({ kategori, storrelse = 20, className }: { kategori: Kategori; storrelse?: number; className?: string }) {
-  return <Ikon navn={`k_${kategori}` as IkonNavn} storrelse={storrelse} className={className} />;
+  return <Ikon navn={`k_${kategori}`} storrelse={storrelse} className={className} />;
 }

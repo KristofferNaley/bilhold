@@ -8,7 +8,7 @@ import type { MenyBil } from "@/lib/data";
 const HOVEDMENY: { href: string; tekst: string; ikon: IkonNavn; match: (s: string) => boolean }[] = [
   { href: "/", tekst: "Garasjen", ikon: "garasje", match: (s) => s === "/" },
   { href: "/kostnader", tekst: "Kostnader", ikon: "kostnader", match: (s) => s.startsWith("/kostnader") },
-  { href: "/lading", tekst: "Lading og drivstoff", ikon: "k_drivstoff", match: (s) => s.startsWith("/lading") },
+  { href: "/lading", tekst: "Lading og drivstoff", ikon: "k_lading", match: (s) => s.startsWith("/lading") },
   { href: "/sammenligning", tekst: "Sammenlign biler", ikon: "bilpark", match: (s) => s.startsWith("/sammenligning") },
   { href: "/dokumenter", tekst: "Dokumenter", ikon: "dokumenter", match: (s) => s.startsWith("/dokumenter") },
 ];
@@ -96,7 +96,7 @@ export function Bunnmeny({ forsteBilId }: { forsteBilId: number | null }) {
   const punkter: { href: string; tekst: string; ikon: IkonNavn; aktiv: boolean }[] = [
     { href: "/", tekst: "Garasjen", ikon: "garasje", aktiv: sti === "/" },
     { href: "/kostnader", tekst: "Kostnader", ikon: "kostnader", aktiv: sti.startsWith("/kostnader") },
-    { href: "/lading", tekst: "Lading", ikon: "k_drivstoff", aktiv: sti.startsWith("/lading") },
+    { href: "/lading", tekst: "Lading", ikon: "k_lading", aktiv: sti.startsWith("/lading") },
     { href: "/dokumenter", tekst: "Dokumenter", ikon: "dokumenter", aktiv: sti.startsWith("/dokumenter") },
     { href: "/mer", tekst: "Mer", ikon: "mer", aktiv: sti.startsWith("/mer") || sti.startsWith("/sammenligning") },
   ];

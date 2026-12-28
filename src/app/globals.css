@@ -142,6 +142,10 @@
   .muted {
     @apply text-dempet;
   }
+  /* Løpende ved siden av hendelser. Fargene har nesten lik lyshet, så stripene skiller dem uten fargesyn. */
+  .stripet {
+    background-image: repeating-linear-gradient(135deg, transparent 0 3px, var(--flate) 3px 5px);
+  }
   .lenke {
     @apply text-accent-lenke underline-offset-2 hover:underline;
   }

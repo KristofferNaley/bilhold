@@ -26,7 +26,10 @@ export function MaanedsStolper({ tittel, kilde, maaneder, delvisTil }: { tittel:
           const delvis = !!delvisTil && m === siste;
           return (
             <div key={m.maaned} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5" title={`${navn(m)}: ${kr(m.belop)}`}>
-              <div style={{ height: `${m.belop > 0 ? Math.max(3, (m.belop / maks) * 100) : 0}%` }} className={`w-full rounded-t bg-lopende ${delvis ? "opacity-60" : ""}`} />
+              {/* Egen boks, så prosenten regnes av plassen over månedsnavnet og høye stolper ikke krymper */}
+              <div className="flex min-h-0 w-full flex-1 items-end">
+                <div style={{ height: `${m.belop > 0 ? Math.max(3, (m.belop / maks) * 100) : 0}%` }} className={`w-full rounded-t bg-lopende ${delvis ? "opacity-60" : ""}`} />
+              </div>
               <span className="text-[11px] text-dempet">{MND_KORT[Number(m.maaned.slice(5)) - 1]}</span>
             </div>
           );
