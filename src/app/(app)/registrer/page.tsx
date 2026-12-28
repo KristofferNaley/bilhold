@@ -86,7 +86,7 @@ export default async function Registrer({ searchParams }: PageProps<"/registrer"
       <section className="grid grid-cols-2 gap-2">
         {/* Elbiler får ladeskjemaet (med kWh), andre en vanlig drivstoffutgift */}
         <Link href={energiType(bil.drivstofftype).elektrisk ? `/lading?bil=${bil.id}#ny-lading` : `/oppforing/ny?bil=${bil.id}&kategori=drivstoff`} className={flis}>
-          <Ikon navn="k_drivstoff" storrelse={24} />
+          <KategoriIkon kategori={energiType(bil.drivstofftype).elektrisk ? "lading" : "drivstoff"} storrelse={24} />
           {energiType(bil.drivstofftype).tekst}
         </Link>
         <Link href={`/biler/${bil.id}?fane=dokumenter`} className={flis}>

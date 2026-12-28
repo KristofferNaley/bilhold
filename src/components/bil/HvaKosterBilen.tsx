@@ -55,7 +55,7 @@ export function HvaKosterBilen({ hendelse, lopende, antall }: { hendelse: Gruppe
       {total > 0 && (
         <div role="img" aria-label={`Hendelser ${kr(hendelse.belop)}, løpende ${kr(lopende.belop)}`} className="flex h-3.5 gap-0.5 overflow-hidden rounded-[7px]">
           {hendelse.belop > 0 && <div style={{ flex: hendelse.belop }} className="bg-hendelse" />}
-          {lopende.belop > 0 && <div style={{ flex: lopende.belop }} className="bg-lopende" />}
+          {lopende.belop > 0 && <div style={{ flex: lopende.belop }} className="bg-lopende stripet" />}
         </div>
       )}
       <div className="grid gap-5 sm:grid-cols-2">
@@ -66,7 +66,7 @@ export function HvaKosterBilen({ hendelse, lopende, antall }: { hendelse: Gruppe
           gruppe={hendelse}
           linjer={hendelse.kategorier.length ? hendelse.kategorier.map(linjeFor) : [{ navn: "Ingen ennå", belop: null }]}
         />
-        <Gruppe navn="Løpende" beskrivelse="Bompenger, parkering, forsikring, lading" farge="bg-lopende" gruppe={lopende} linjer={lopendeLinjer} />
+        <Gruppe navn="Løpende" beskrivelse="Bompenger, parkering, forsikring, lading" farge="bg-lopende stripet" gruppe={lopende} linjer={lopendeLinjer} />
       </div>
     </section>
   );

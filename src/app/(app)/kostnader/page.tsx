@@ -349,11 +349,11 @@ function Alle({ rader, ...felles }: Felles) {
   return (
     <section className="card flex flex-col gap-4">
       <p className="text-sm text-tekst">
-        Alle {rader.length} oppføringer. <span className="text-hendelse">Blått er hendelser</span>, <span className="text-lopende">oransje er løpende</span>.
+        Alle {rader.length} oppføringer. <span className="text-hendelse">Helfarget er hendelser</span>, <span className="text-lopende">stripet er løpende</span>.
       </p>
       <div role="img" aria-label={`Hendelser ${kr(g.hendelse.belop)}, løpende ${kr(g.lopende.belop)}`} className="flex h-3.5 gap-0.5 overflow-hidden rounded-[7px]">
         {g.hendelse.belop > 0 && <div style={{ flex: g.hendelse.belop }} className="bg-hendelse" />}
-        {g.lopende.belop > 0 && <div style={{ flex: g.lopende.belop }} className="bg-lopende" />}
+        {g.lopende.belop > 0 && <div style={{ flex: g.lopende.belop }} className="bg-lopende stripet" />}
       </div>
       <div className="grid gap-x-8 gap-y-1.5 text-sm sm:grid-cols-2">
         {[g.hendelse, g.lopende].map((gr) => (
