@@ -5,9 +5,8 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { odometerReading } from "@/db/schema";
 import { krevBruker } from "@/lib/auth";
-import { BETALINGSFREKVENSER, BILFARGER } from "@/lib/kategorier";
+import { BILFARGER } from "@/lib/kategorier";
 import { endreBil, slettBilMyk, type EndringBil } from "@/lib/tjenester";
-import { settForsikringSomFastKostnad } from "@/lib/okonomi-tjenester";
 import * as s from "@/lib/skjema";
 import type { SkjemaState } from "@/components/Skjema";
 
@@ -46,18 +45,8 @@ export async function lagreBilModal(_p: SkjemaState, f: FormData): Promise<Skjem
       if (status === "solgt" && salgspris == null) throw new s.Valideringsfeil("Salgspris må fylles ut.");
     }
 
-    const grenseValg = s.tekst(f, "km_grense_valg");
-    const kmGrense = grenseValg === "egen" ? s.kmVerdi(f, "km_grense_egen", "Km-grense") : grenseValg ? Number(grenseValg) : null;
-    const betaling = s.tekst(f, "betaling");
-    if (betaling && !(BETALINGSFREKVENSER as readonly string[]).includes(betaling)) throw new s.Valideringsfeil("Ugyldig betalingsfrekvens.");
     const farge = s.tekst(f, "farge");
     if (farge && !BILFARGER.some((x) => x.id === farge)) throw new s.Valideringsfeil("Ugyldig farge.");
-    const premie = s.belop(f, "premie", "Premie");
-    const fornyelse = s.dato(f, "fornyelse", "Fornyelsesdato");
-    const fastKostnad = f.get("fast_kostnad") === "1";
-    if (fastKostnad && (!premie || !betaling || !fornyelse)) {
-      throw new s.Valideringsfeil("For å legge premien inn som fast kostnad må premie, betalingsfrekvens og fornyelsesdato være fylt ut.");
-    }
 
     const data: EndringBil = {
       regnr: s.paakrevdTekst(f, "regnr", "Registreringsnummer"),
@@ -79,13 +68,6 @@ export async function lagreBilModal(_p: SkjemaState, f: FormData): Promise<Skjem
       avslutning: status === "aktiv" ? null : status,
       salgspris,
       sluttKm,
-      forsikringsselskap: s.tekst(f, "selskap"),
-      forsikringspremie: premie,
-      forsikringKmGrense: kmGrense,
-      forsikringStartKm: s.kmVerdi(f, "forsikring_start_km", "Km ved start av avtalen"),
-      forsikringEgenandel: s.belop(f, "egenandel", "Egenandel"),
-      forsikringFornyelse: fornyelse,
-      forsikringBetaling: (betaling as EndringBil["forsikringBetaling"]) ?? null,
       farge,
       erAktivBil: status === "aktiv" && f.get("er_aktiv") === "1",
     };
@@ -100,13 +82,8 @@ export async function lagreBilModal(_p: SkjemaState, f: FormData): Promise<Skjem
       if (!fins) await db.insert(odometerReading).values({ vehicleId, dato: salgsdato, km: sluttKm, kilde: "manuell" });
     }
 
-    let melding = "Endringene er lagret.";
-    if (fastKostnad) {
-      const r = await settForsikringSomFastKostnad(bruker.id, vehicleId);
-      melding = r.ny ? "Lagret. Premien er lagt inn som fast kostnad." : "Lagret. Den faste kostnaden for forsikringen er oppdatert.";
-    }
     revalidatePath("/", "layout");
-    return { ok: melding };
+    return { ok: "Endringene er lagret." };
   } catch (e) {
     if (e instanceof s.Valideringsfeil) return { feil: e.message };
     throw e;

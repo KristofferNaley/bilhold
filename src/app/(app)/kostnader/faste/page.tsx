@@ -49,8 +49,9 @@ export default async function FasteKostnader({ searchParams }: { searchParams: P
                 <div className="min-w-0 flex-1">
                   <div className="font-medium">{p.beskrivelse || KATEGORI_NAVN[p.kategori]}{p.erForsikring && <span className="ml-2 rounded bg-kant px-1.5 py-0.5 text-[10px]">fra forsikring</span>}</div>
                   <div className="text-sm text-dempet">
-                    {kr(p.belop)} {FREKVENS[p.frekvens]} · {kr(aarsbelop(p.belop, p.frekvens))} per år · fra {dato(p.startDato)}
-                    {p.sluttDato && ` til ${dato(p.sluttDato)}`}
+                    {kr(p.belop)} {FREKVENS[p.frekvens]} · {kr(aarsbelop(p.belop, p.frekvens))} per år ·{" "}
+                    {/* En fast kostnad fra en forsikring som er byttet før den rakk å starte */}
+                    {p.sluttDato && p.sluttDato < p.startDato ? `starter ikke, avtalen slutter ${dato(p.sluttDato)}` : `fra ${dato(p.startDato)}${p.sluttDato ? ` til ${dato(p.sluttDato)}` : ""}`}
                   </div>
                 </div>
                 <div className="flex gap-3 text-sm">

@@ -146,15 +146,6 @@ export const vehicle = pgTable(
     farge: text("farge"), // id fra BILFARGER
     // Eksplisitt aktiv bil (én per eier, håndheves i kode). Fylt fra tidligere utledning ved migrering.
     erAktivBil: boolean("er_aktiv_bil").notNull().default(false),
-    // Forsikring. Beløp i øre.
-    forsikringsselskap: text("forsikringsselskap"),
-    forsikringspremie: integer("forsikringspremie"), // øre per år
-    forsikringKmGrense: integer("forsikring_km_grense"), // km per år
-    // Kilometerstanden da inneværende avtaleperiode startet. Siste km i perioden = denne + km-grensen.
-    forsikringStartKm: integer("forsikring_start_km"),
-    forsikringEgenandel: integer("forsikring_egenandel"), // øre
-    forsikringFornyelse: date("forsikring_fornyelse", { mode: "string" }),
-    forsikringBetaling: betalingsfrekvensEnum("forsikring_betaling"),
     // Hvilke felt som kom fra SVV eller er overstyrt manuelt: { merke: { kilde: "svv" | "manuell", tidspunkt: ISO } }
     feltKilder: jsonb("felt_kilder").$type<Record<string, { kilde: "svv" | "manuell"; tidspunkt: string }>>().notNull().default({}),
     svvSnapshot: jsonb("svv_snapshot"),
@@ -176,6 +167,31 @@ export const vehicle = pgTable(
   (t) => [index("vehicle_regnr_idx").on(t.regnr)],
 );
 
+/**
+ * Forsikringsavtaler for en bil, etter hverandre i tid. Gjeldende avtale utledes av datoene (lib/calc/avtaler.ts),
+ * så en avtale kan legges inn før den starter. Periodene overlapper aldri (håndheves i lib/forsikring-tjenester.ts).
+ */
+export const forsikringsavtale = pgTable(
+  "forsikringsavtale",
+  {
+    id: serial("id").primaryKey(),
+    vehicleId: integer("vehicle_id").notNull().references((): AnyPgColumn => vehicle.id, { onDelete: "cascade" }),
+    selskap: text("selskap"),
+    fraDato: date("fra_dato", { mode: "string" }), // null = ukjent start
+    tilDato: date("til_dato", { mode: "string" }), // siste dag avtalen gjelder; null = løpende
+    // Km oppgitt av brukeren. Mangler de, utledes de fra naboavtalen eller avlesningene.
+    startKm: integer("start_km"),
+    sluttKm: integer("slutt_km"),
+    premie: integer("premie"), // øre per år
+    kmGrense: integer("km_grense"), // km per år
+    egenandel: integer("egenandel"), // øre
+    fornyelse: date("fornyelse", { mode: "string" }),
+    betaling: betalingsfrekvensEnum("betaling"),
+    opprettet: opprettet(),
+  },
+  (t) => [index("forsikringsavtale_vehicle_idx").on(t.vehicleId, t.fraDato)],
+);
+
 /** Fast kostnad som genererer en oppføring per periode (månedlig/kvartalsvis/årlig). Alltid en løpende kategori. */
 export const gjentakendePost = pgTable(
   "gjentakende_post",
@@ -189,8 +205,9 @@ export const gjentakendePost = pgTable(
     startDato: date("start_dato", { mode: "string" }).notNull(),
     sluttDato: date("slutt_dato", { mode: "string" }),
     aktiv: boolean("aktiv").notNull().default(true),
-    // Satt når posten er laget fra forsikringsskjemaet; da holdes den i takt med bilens forsikring
+    // Satt når posten er laget fra forsikringsskjemaet; da holdes den i takt med avtalen den hører til
     erForsikring: boolean("er_forsikring").notNull().default(false),
+    forsikringsavtaleId: integer("forsikringsavtale_id").references(() => forsikringsavtale.id, { onDelete: "set null" }),
     // Siste periode det er generert for. Perioder til og med denne datoen lages ikke på nytt, så en oppføring brukeren har slettet kommer ikke tilbake.
     genertTil: date("generert_til", { mode: "string" }),
     opprettet: opprettet(),
@@ -441,6 +458,7 @@ export const budsjett = pgTable(
 
 export type Vehicle = typeof vehicle.$inferSelect;
 export type NewVehicle = typeof vehicle.$inferInsert;
+export type Forsikringsavtale = typeof forsikringsavtale.$inferSelect;
 export type Entry = typeof entry.$inferSelect;
 export type NewEntry = typeof entry.$inferInsert;
 export type OdometerReading = typeof odometerReading.$inferSelect;

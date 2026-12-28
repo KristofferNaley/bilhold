@@ -10,7 +10,7 @@ import { db } from "@/db";
 import { attachment, entry, odometerReading, reminder, slettetOppforing, valuation, vehicle, vehicleMember, type Entry, type Kategori, type Vehicle } from "@/db/schema";
 import { synkEtterSletting } from "./dokumenter";
 import { krevBil, krevOppforing, type Nivaa } from "./tilgang";
-import { BETALINGSFREKVENSER, BILFARGER, KATEGORIER, type Avslutning, type DatoPresisjon, type Ladested } from "./kategorier";
+import { BILFARGER, KATEGORIER, type Avslutning, type DatoPresisjon, type Ladested } from "./kategorier";
 import { oppdaterOppforing as oppdaterOppforingDb } from "@/db/queries";
 import { opprettOppforing, synkKmFraOppforing } from "@/db/queries";
 import { Valideringsfeil } from "./skjema";
@@ -475,14 +475,6 @@ export interface EndringBil {
   farge?: string | null; // id fra BILFARGER
   /** Bare én bil per eier er aktiv; de andre nullstilles. Solgte/vrakede biler kan ikke være aktive. */
   erAktivBil?: boolean;
-  // Forsikring (beløp i øre)
-  forsikringsselskap?: string | null;
-  forsikringspremie?: number | null; // per år
-  forsikringKmGrense?: number | null;
-  forsikringStartKm?: number | null;
-  forsikringEgenandel?: number | null;
-  forsikringFornyelse?: string | null;
-  forsikringBetaling?: (typeof BETALINGSFREKVENSER)[number] | null;
   /** Slås sammen med eksisterende (hvilke felt som kom fra SVV eller er overstyrt manuelt) */
   feltKilder?: Record<string, { kilde: "svv" | "manuell"; tidspunkt: string }>;
 }
@@ -521,11 +513,6 @@ export async function endreBil(userId: number, vehicleId: number, e: EndringBil)
   if (typeof data.vin === "string") data.vin = data.vin.toUpperCase();
   for (const [v, l] of [[e.hovedbildeFokusX, "X"], [e.hovedbildeFokusY, "Y"]] as const) if (v !== undefined && !(Number.isInteger(v) && v >= 0 && v <= 100)) throw new Valideringsfeil(`Bildets fokuspunkt ${l} må være 0–100.`);
   if (e.farge != null && !BILFARGER.some((f) => f.id === e.farge)) throw new Valideringsfeil("Ukjent bilfarge. Velg en av de seks.");
-  if (e.forsikringBetaling != null && !(BETALINGSFREKVENSER as readonly string[]).includes(e.forsikringBetaling)) throw new Valideringsfeil("Betalingsfrekvens må være månedlig, kvartalsvis eller årlig.");
-  if (e.forsikringKmGrense != null && !(Number.isInteger(e.forsikringKmGrense) && e.forsikringKmGrense > 0)) throw new Valideringsfeil("Km-grensen må være et positivt heltall.");
-  for (const [v, l] of [[e.forsikringspremie, "Premie"], [e.forsikringEgenandel, "Egenandel"]] as const) if (v != null && v < 0) throw new Valideringsfeil(`${l} kan ikke være negativ.`);
-  if (e.forsikringStartKm != null && !(Number.isInteger(e.forsikringStartKm) && e.forsikringStartKm >= 0)) throw new Valideringsfeil("Km ved start av avtalen må være et positivt heltall.");
-  if (e.forsikringFornyelse) sjekkDato(e.forsikringFornyelse, "Fornyelsesdato");
   if (e.euFrist) sjekkDato(e.euFrist, "EU-frist");
   if (e.feltKilder) data.feltKilder = { ...gammel.feltKilder, ...e.feltKilder };
   // Avslutning følger sluttdatoen

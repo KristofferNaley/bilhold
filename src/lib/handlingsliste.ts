@@ -39,14 +39,18 @@ export function regelForsikringsgrense(i: {
   idag: string;
   /** Km-stand ved start av avtalen. Gir da bruk i avtaleperioden i stedet for siste 12 mnd. */
   startKm?: number | null;
+  /** Dato avtalen startet. Km under en tidligere avtale teller da ikke. */
+  fra?: string | null;
+  /** Siste dag avtalen gjelder, når den er sagt opp */
+  til?: string | null;
 }): Punkt | null {
-  const prog = i.fornyelse ? prognoseGrense({ avlesninger: i.avlesninger, grense: i.grense ?? 0, fornyelse: i.fornyelse, idag: i.idag, startKm: i.startKm }) : null;
-  const fraStart = i.startKm != null && prog != null;
+  const prog = i.fornyelse ? prognoseGrense({ avlesninger: i.avlesninger, grense: i.grense ?? 0, fornyelse: i.fornyelse, idag: i.idag, startKm: i.startKm, fra: i.fra, til: i.til }) : null;
+  const fraStart = (i.startKm != null || !!i.fra) && prog != null;
   const k12 = fraStart ? { km: prog.kmHittil } : kmSiste12Mnd(i.avlesninger);
   const andel = k12 ? grenseAndel(k12.km, i.grense) : null;
   if (!k12 || !i.grense || andel == null || andel < FORSIKRING_VARSEL_ANDEL) return null;
   const over = andel >= 1 || prog?.naasFoerFornyelse === true;
-  const ekstra = prog?.grenseNaas && prog.naasFoerFornyelse ? ` Grensen nås ca. ${datoKort(prog.grenseNaas)}, før fornyelsen.` : "";
+  const ekstra = prog?.grenseNaas && prog.naasFoerFornyelse ? ` Grensen nås ca. ${datoKort(prog.grenseNaas)}, før ${prog.slutt === prog.fornyelse ? "fornyelsen" : "avtalen slutter"}.` : "";
   return {
     id: `forsikring-km-${i.vehicleId}`,
     vehicleId: i.vehicleId,
@@ -199,6 +203,8 @@ export interface HandlingsBil {
   forsikringKmGrense: number | null;
   forsikringStartKm?: number | null;
   forsikringFornyelse: string | null;
+  forsikringFra?: string | null;
+  forsikringTil?: string | null;
   budsjetter: BudsjettInput[];
   brukt: { samlet: number; hendelse: number; lopende: number };
   sisteVurdering: string | null;
@@ -210,7 +216,7 @@ export interface HandlingsBil {
 export function byggHandlingsliste(b: HandlingsBil, opt: { idag: string; fristDager: number }): Punkt[] {
   const siste = b.avlesninger.reduce<string | null>((m, a) => (!m || a.dato > m ? a.dato : m), null);
   const p: (Punkt | null)[] = [
-    regelForsikringsgrense({ vehicleId: b.vehicleId, avlesninger: b.avlesninger, grense: b.forsikringKmGrense, fornyelse: b.forsikringFornyelse, idag: opt.idag, startKm: b.forsikringStartKm }),
+    regelForsikringsgrense({ vehicleId: b.vehicleId, avlesninger: b.avlesninger, grense: b.forsikringKmGrense, fornyelse: b.forsikringFornyelse, idag: opt.idag, startKm: b.forsikringStartKm, fra: b.forsikringFra, til: b.forsikringTil }),
     ...regelBudsjett({ vehicleId: b.vehicleId, idag: opt.idag, budsjetter: b.budsjetter, brukt: b.brukt }),
     regelVerdivurdering({ vehicleId: b.vehicleId, sisteVurdering: b.sisteVurdering, idag: opt.idag }),
     regelImport({ vehicleId: b.vehicleId, dekkerTil: b.importDekkerTil, idag: opt.idag }),

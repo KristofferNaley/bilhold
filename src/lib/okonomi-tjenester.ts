@@ -12,8 +12,6 @@ import { Valideringsfeil } from "./skjema";
 import { registrerOppforing } from "./tjenester";
 import { genererGjentakende } from "./gjentakende-jobb";
 import { iDag } from "./dato";
-import { nesteFornyelse } from "./calc/forsikring";
-import { MND_PER_PERIODE } from "./gjentakende";
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const dato = (d: string, l: string) => {
@@ -232,35 +230,4 @@ export async function loggImport(userId: number, vehicleId: number, i: { kilde: 
   if (i.dekkerTil < i.dekkerFra) throw new Valideringsfeil("Til-dato kan ikke være før fra-dato.");
   const [r] = await db.insert(importLogg).values({ vehicleId, kilde: i.kilde.trim().toLowerCase() || "skyttelpass", dekkerFra: i.dekkerFra, dekkerTil: i.dekkerTil, antall: i.antall ?? 0 }).returning();
   return r!;
-}
-
-// --- Forsikring som fast kostnad ---
-
-/**
- * Oppretter (eller oppdaterer) den gjentakende posten for bilens forsikring ut fra premie, betalingsfrekvens og
- * fornyelsesdato på bilen. Første periode er neste fornyelse; tidligere perioder lages ikke (ingen historikk skrives).
- * Allerede genererte oppføringer endres aldri.
- */
-export async function settForsikringSomFastKostnad(userId: number, vehicleId: number, idag: string = iDag()) {
-  const { bil } = await krevBil(userId, vehicleId, "skriv");
-  if (!bil.forsikringspremie || bil.forsikringspremie <= 0) throw new Valideringsfeil("Fyll ut premie per år først.");
-  if (!bil.forsikringBetaling) throw new Valideringsfeil("Velg betalingsfrekvens først.");
-  if (!bil.forsikringFornyelse) throw new Valideringsfeil("Fyll ut fornyelsesdato først.");
-  const belop = Math.round(bil.forsikringspremie / (12 / MND_PER_PERIODE[bil.forsikringBetaling]));
-  const startDato = nesteFornyelse(bil.forsikringFornyelse, idag);
-  const [fins] = await db.select().from(gjentakendePost).where(and(eq(gjentakendePost.vehicleId, vehicleId), eq(gjentakendePost.erForsikring, true)));
-  if (fins) {
-    const [r] = await db
-      .update(gjentakendePost)
-      .set({ belop, frekvens: bil.forsikringBetaling, startDato, aktiv: true, ...(startDato < fins.startDato || bil.forsikringBetaling !== fins.frekvens ? { genertTil: null } : {}) })
-      .where(eq(gjentakendePost.id, fins.id))
-      .returning();
-    return { post: r!, ny: false };
-  }
-  const [r] = await db
-    .insert(gjentakendePost)
-    .values({ vehicleId, kategori: "forsikring", beskrivelse: bil.forsikringsselskap ? `Forsikring ${bil.forsikringsselskap}` : "Forsikring", belop, frekvens: bil.forsikringBetaling, startDato, erForsikring: true })
-    .returning();
-  await genererGjentakende(idag);
-  return { post: r!, ny: true };
 }
