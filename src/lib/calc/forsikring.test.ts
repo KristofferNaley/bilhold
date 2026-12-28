@@ -93,3 +93,24 @@ describe("prognoseGrense med oppgitt start-km", () => {
     expect(p.naasFoerFornyelse).toBe(true);
   });
 });
+
+describe("prognoseGrense med startdato for avtalen", () => {
+  // 10 km/dag i to år
+  const jevn = avl(["2024-12-20", 0], ["2025-12-20", 3650], ["2026-12-20", 7300]);
+  it("teller ikke km kjørt under forrige avtale", () => {
+    const p = prognoseGrense({ avlesninger: jevn, grense: 8_000, fornyelse: "2027-12-01", idag: "2026-12-20", fra: "2026-12-10" })!;
+    expect(p).toMatchObject({ aarStart: "2026-12-10", startKm: 7200, kmHittil: 100, delvis: false });
+  });
+  it("starter på 0 når siste avlesning er fra før avtalen, med prognose fra avtalestart", () => {
+    const p = prognoseGrense({ avlesninger: jevn, grense: 8_000, fornyelse: "2028-01-15", idag: "2027-01-16", fra: "2027-01-15" })!;
+    expect(p).toMatchObject({ aarStart: "2027-01-15", startKm: null, kmHittil: 0, forventetVedFornyelse: 3650 });
+  });
+  it("bruker avlesningene i stedet for start-km når avtalen er fornyet siden den startet", () => {
+    const p = prognoseGrense({ avlesninger: jevn, grense: 8_000, fornyelse: "2025-12-20", idag: "2026-12-10", fra: "2024-12-20", startKm: 0 })!;
+    expect(p).toMatchObject({ aarStart: "2025-12-20", startKm: 3650, kmHittil: 3650 });
+  });
+  it("stopper prognosen når avtalen slutter før fornyelsen", () => {
+    const p = prognoseGrense({ avlesninger: jevn, grense: 3_100, fornyelse: "2027-03-01", idag: "2026-12-20", fra: "2026-03-01", til: "2026-12-30" })!;
+    expect(p).toMatchObject({ fornyelse: "2027-03-01", slutt: "2026-12-30", kmHittil: 2940, forventetVedFornyelse: 3040, naasFoerFornyelse: false });
+  });
+});

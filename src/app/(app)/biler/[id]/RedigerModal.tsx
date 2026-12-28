@@ -1,6 +1,6 @@
 "use client";
 /**
- * «Rediger bil»: modal med fire seksjoner. Alle seksjoner ligger i ett skjema, så «Lagre endringer» lagrer alt.
+ * «Rediger bil»: modal med tre seksjoner. Alle seksjoner ligger i ett skjema, så «Lagre endringer» lagrer alt.
  * Lukkes med Esc og ×; fokus holdes inni dialogen; ulagrede endringer gir en advarsel.
  */
 import { startTransition, useActionState, useCallback, useEffect, useRef, useState } from "react";
@@ -11,14 +11,12 @@ import { Feilmelding } from "@/components/ui";
 import type { SkjemaState } from "@/components/Skjema";
 import { lagreBilModal, slettBilModal } from "./modal-actions";
 
-export type Seksjon = "grunndata" | "kjop" | "forsikring" | "visning";
+export type Seksjon = "grunndata" | "kjop" | "visning";
 const SEKSJONER: { id: Seksjon; tittel: string }[] = [
   { id: "grunndata", tittel: "Grunndata" },
   { id: "kjop", tittel: "Kjøp og salg" },
-  { id: "forsikring", tittel: "Forsikring" },
   { id: "visning", tittel: "Bilde og visning" },
 ];
-const KM_GRENSER = [8000, 12000, 16000, 20000, 25000, 30000, 40000];
 type Kilde = { kilde: "svv" | "manuell"; tidspunkt: string };
 
 export interface BilModalData {
@@ -39,14 +37,6 @@ export interface BilModalData {
   salgsdato: string;
   salgspris: string;
   sluttKm: string;
-  selskap: string;
-  premie: string;
-  kmGrense: number | null;
-  forsikringStartKm: number | null;
-  egenandel: string;
-  fornyelse: string;
-  betaling: string;
-  harForsikringPost: boolean;
   erAktivBil: boolean;
   farge: string;
   hovedbildeId: number | null;
@@ -60,7 +50,6 @@ const fokuserbare = 'a[href], button:not([disabled]), input:not([disabled]):not(
 
 /** Hvilken fane en feilmelding fra tjenesten hører til, så brukeren ser hvor feilen er. */
 function seksjonForFeil(m: string): Seksjon | null {
-  if (/premie|fornyelse|egenandel|km-grense|start av avtalen|fast kostnad|betaling/i.test(m)) return "forsikring";
   if (/salg|vrak|kjøp|status|km ved|selger/i.test(m)) return "kjop";
   if (/farge|fokus|bilde/i.test(m)) return "visning";
   if (/regnr|registrering|merke|modell|årsmodell|vin|understell|eu-frist|kallenavn/i.test(m)) return "grunndata";
@@ -132,9 +121,6 @@ export function RedigerModal({ bil, start, svvAktiv }: { bil: BilModalData; star
   const [feilSeksjoner, setFeilSeksjoner] = useState<Seksjon[]>([]);
   const [status, setStatus] = useState(bil.status);
   const [kilder, setKilder] = useState<Record<string, Kilde>>(bil.feltKilder);
-  const [grenseValg, setGrenseValg] = useState(bil.kmGrense == null ? "" : KM_GRENSER.includes(bil.kmGrense) ? String(bil.kmGrense) : "egen");
-  const [egenGrense, setEgenGrense] = useState(bil.kmGrense && !KM_GRENSER.includes(bil.kmGrense) ? String(bil.kmGrense) : "");
-  const [avtaleStartKm, setAvtaleStartKm] = useState(bil.forsikringStartKm == null ? "" : String(bil.forsikringStartKm));
   const [farge, setFarge] = useState(bil.farge);
   const [svv, setSvv] = useState<{ laster: boolean; feil?: string; ok?: string }>({ laster: false });
   const [fokus, setFokus] = useState({ x: bil.fokusX, y: bil.fokusY });
@@ -471,73 +457,6 @@ export function RedigerModal({ bil, start, svvAktiv }: { bil: BilModalData; star
                   </div>
                 </div>
               )}
-            </section>
-
-            {/* Forsikring */}
-            <section data-seksjon="forsikring" className={skjul("forsikring")} aria-label="Forsikring">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="label" htmlFor="selskap">Selskap</label>
-                  <input id="selskap" name="selskap" defaultValue={bil.selskap} className="input" />
-                </div>
-                <div>
-                  <label className="label" htmlFor="premie">Premie per år (kr)</label>
-                  <input id="premie" name="premie" inputMode="decimal" defaultValue={bil.premie} className="input" />
-                </div>
-                <div>
-                  <label className="label" htmlFor="km_grense_valg">Km-grense per år</label>
-                  <select id="km_grense_valg" name="km_grense_valg" value={grenseValg} onChange={(e) => setGrenseValg(e.target.value)} className="input">
-                    <option value="">Ikke oppgitt</option>
-                    {KM_GRENSER.map((g) => (
-                      <option key={g} value={g}>{g.toLocaleString("nb-NO")} km</option>
-                    ))}
-                    <option value="egen">Egendefinert …</option>
-                  </select>
-                  {grenseValg === "egen" && (
-                    <input name="km_grense_egen" inputMode="numeric" aria-label="Egendefinert km-grense" placeholder="f.eks. 35000" value={egenGrense} onChange={(e) => setEgenGrense(e.target.value)} className="input mt-2" required />
-                  )}
-                </div>
-                <div>
-                  <label className="label" htmlFor="forsikring_start_km">Km ved start av avtalen</label>
-                  <input id="forsikring_start_km" name="forsikring_start_km" inputMode="numeric" value={avtaleStartKm} onChange={(e) => setAvtaleStartKm(e.target.value)} className="input" />
-                  <span className="hint">Km-stand da gjeldende avtaleperiode begynte.</span>
-                </div>
-                <div>
-                  <span className="label">Siste km i avtaleperioden</span>
-                  <div className="input flex items-center bg-kant/40 tabular-nums" aria-live="polite">
-                    {(() => {
-                      const g = grenseValg === "egen" ? Number(egenGrense) : Number(grenseValg);
-                      const s = Number(avtaleStartKm);
-                      return avtaleStartKm !== "" && g > 0 && Number.isFinite(s) ? `${(s + g).toLocaleString("nb-NO")} km` : <span className="text-dempet">start + km-grense</span>;
-                    })()}
-                  </div>
-                  <span className="hint">Regnes ut: start-km pluss km-grensen.</span>
-                </div>
-                <div>
-                  <label className="label" htmlFor="egenandel">Egenandel (kr)</label>
-                  <input id="egenandel" name="egenandel" inputMode="decimal" defaultValue={bil.egenandel} className="input" />
-                </div>
-                <div>
-                  <label className="label" htmlFor="fornyelse">Fornyelsesdato</label>
-                  <input id="fornyelse" name="fornyelse" type="date" defaultValue={bil.fornyelse} className="input" />
-                </div>
-                <div>
-                  <label className="label" htmlFor="betaling">Betalingsfrekvens</label>
-                  <select id="betaling" name="betaling" defaultValue={bil.betaling} className="input">
-                    <option value="">Ikke oppgitt</option>
-                    <option value="maanedlig">Månedlig</option>
-                    <option value="kvartalsvis">Kvartalsvis</option>
-                    <option value="aarlig">Årlig</option>
-                  </select>
-                </div>
-              </div>
-              <label className="flex items-start gap-2.5 rounded-xl border border-kant p-3 text-sm">
-                <input type="checkbox" name="fast_kostnad" value="1" defaultChecked={bil.harForsikringPost} className="mt-0.5 h-4 w-4" />
-                <span>
-                  <span className="font-medium">Legg premien inn som fast kostnad</span>
-                  <span className="block text-dempet">Oppretter en gjentakende post fra neste fornyelse med betalingsfrekvensen over. Allerede registrerte oppføringer endres ikke.</span>
-                </span>
-              </label>
             </section>
 
             {/* Bilde og visning */}

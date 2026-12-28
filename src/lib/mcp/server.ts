@@ -4,10 +4,12 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import { and, desc, eq, gte, lte } from "drizzle-orm";
 import { db } from "@/db";
-import { attachment, entry, KATEGORIER, DATO_PRESISJONER, DOKUMENTTYPER, type Entry, type Vehicle } from "@/db/schema";
+import { attachment, entry, KATEGORIER, DATO_PRESISJONER, DOKUMENTTYPER, type Entry, type Forsikringsavtale, type Vehicle } from "@/db/schema";
 import { hentBil, hentBilpark, hentTidslinje, naavaerende } from "@/lib/data";
 import { iDag } from "@/lib/dato";
 import { forsikringsgrense } from "@/lib/calc/kmPerAar";
+import { avtalerMedKm, gjeldendeAvtale, type AvtaleMedKm } from "@/lib/calc/avtaler";
+import { endreAvtale, endreGjeldendeAvtale, opprettAvtale, type AvtaleInput } from "@/lib/forsikring-tjenester";
 import { GAMLE_KATEGORIER } from "@/lib/kategorier";
 import { DOKUMENTTYPE_NAVN, KATEGORI_NAVN, datoMedPresisjon, paaminnelseNavn } from "@/lib/format";
 import { slaaOppRegnr } from "@/lib/svv/client";
@@ -79,6 +81,7 @@ export const INSTRUKSJONER = `Bilhold er brukerens loggbok og økonomioversikt f
 - Regnr: sjekk mot svv_lookup. add_car stopper hvis SVV oppgir et annet merke/modell enn oppgitt.
 - Salg: sell_car. Vraking: scrap_car (vrakpant som pris). get_car varsler hvis SVV melder vraket på en aktiv bil.
 - Bompenger og parkering er to ulike kategorier (category: "bompenger" / "parkering"). Velg riktig; slå dem aldri sammen.
+- Forsikring: bytte av selskap registreres med upsert_insurance, så den gamle avtalen blir stående i historikken.
 - Budsjett: set_budget. Faste kostnader (forsikring, garasjeleie, abonnement): upsert_recurring. Lading av elbil: add_charging (kWh, kr/kWh, sted). Bil du vurderer: add_candidate. «Hva må jeg gjøre?»: get_attention_list.
 - Sletting (delete_entry) krever confirm: true og kan angres med restore_entry i 30 dager. Spør brukeren før sletting.
 - "ikke beregnet" (null) betyr at grunnlaget mangler. Det er ikke 0.`;
@@ -100,17 +103,56 @@ function oppforingUt(e: Entry) {
   };
 }
 
-/** Samme feltnavn som update_car bruker, så det som leses kan sendes rett tilbake. */
-function forsikringUt(b: Vehicle) {
+/** Samme feltnavn som update_car og upsert_insurance bruker, så det som leses kan sendes rett tilbake. */
+function avtaleUt({ avtale: a, status, start, slutt, kjort }: AvtaleMedKm<Forsikringsavtale>) {
   return {
-    insurance_company: b.forsikringsselskap,
-    insurance_premium_kr_per_year: kr(b.forsikringspremie),
-    insurance_km_limit: b.forsikringKmGrense,
-    insurance_start_km: b.forsikringStartKm,
-    siste_km_i_perioden: b.forsikringStartKm != null && b.forsikringKmGrense != null ? b.forsikringStartKm + b.forsikringKmGrense : null,
-    insurance_deductible_kr: kr(b.forsikringEgenandel),
-    insurance_renewal_date: b.forsikringFornyelse,
-    insurance_payment: b.forsikringBetaling,
+    insurance_id: a.id,
+    status,
+    insurance_company: a.selskap,
+    start_date: a.fraDato,
+    end_date: a.tilDato,
+    insurance_start_km: start?.km ?? null,
+    start_km_anslag: start?.anslag ?? false,
+    end_km: slutt?.km ?? null,
+    end_km_anslag: slutt?.anslag ?? false,
+    kjort_km: kjort,
+    insurance_premium_kr_per_year: kr(a.premie),
+    insurance_km_limit: a.kmGrense,
+    insurance_deductible_kr: kr(a.egenandel),
+    insurance_renewal_date: a.fornyelse,
+    insurance_payment: a.betaling,
+  };
+}
+
+/** Feltene i en avtale som er felles for update_car og upsert_insurance. */
+const avtaleFelter = {
+  insurance_company: z.string().max(100).nullable().optional(),
+  insurance_premium_kr_per_year: krBelop.nullable().optional().describe("Årspremie i kroner"),
+  insurance_km_limit: kmFelt.nullable().optional().describe("Kilometergrense per år i forsikringen"),
+  insurance_start_km: kmFelt.nullable().optional().describe("Km-stand da avtalen startet. Utelat hvis ukjent; den leses da av avlesningene."),
+  insurance_deductible_kr: krBelop.nullable().optional().describe("Egenandel i kroner"),
+  insurance_renewal_date: z.string().regex(ISO).nullable().optional().describe("Neste fornyelse ÅÅÅÅ-MM-DD"),
+  insurance_payment: z.enum(BETALINGSFREKVENSER).nullable().optional().describe("maanedlig, kvartalsvis eller aarlig"),
+};
+
+function tilAvtale(a: {
+  insurance_company?: string | null;
+  insurance_premium_kr_per_year?: number | null;
+  insurance_km_limit?: number | null;
+  insurance_start_km?: number | null;
+  insurance_deductible_kr?: number | null;
+  insurance_renewal_date?: string | null;
+  insurance_payment?: (typeof BETALINGSFREKVENSER)[number] | null;
+}): AvtaleInput {
+  const ore = (v: number | null | undefined) => (v == null ? v : tilOre(v));
+  return {
+    selskap: a.insurance_company,
+    premie: ore(a.insurance_premium_kr_per_year),
+    kmGrense: a.insurance_km_limit,
+    startKm: a.insurance_start_km,
+    egenandel: ore(a.insurance_deductible_kr),
+    fornyelse: a.insurance_renewal_date,
+    betaling: a.insurance_payment,
   };
 }
 
@@ -243,7 +285,7 @@ export function lagMcpServer(baseUrl: string, userId: number): McpServer {
     {
       title: "Bilsammendrag",
       description:
-        "Detaljer for én bil: kjøp/salg (med anslag-flagg), kontraktsdata, økonomi (verditap, drift, totalt, kr/km, kr/mnd, per kategori), kjørelengde per år med forsikringsforslag, forsikringsavtalen, faste kostnader (med recurring_id for upsert_recurring), årsbudsjetter, påminnelser (bare aktive biler), verdivurderinger, dokumenter og de siste oppføringene.",
+        "Detaljer for én bil: kjøp/salg (med anslag-flagg), kontraktsdata, økonomi (verditap, drift, totalt, kr/km, kr/mnd, per kategori), kjørelengde per år med forsikringsforslag, gjeldende forsikringsavtale og historikk over alle avtaler (periode, km ved start og slutt), faste kostnader (med recurring_id for upsert_recurring), årsbudsjetter, påminnelser (bare aktive biler), verdivurderinger, dokumenter og de siste oppføringene.",
       inputSchema: { car_id: bilId },
       annotations: LES,
     },
@@ -254,6 +296,7 @@ export function lagMcpServer(baseUrl: string, userId: number): McpServer {
         if (!d) return feil(`Fant ingen bil med id ${id}.`);
         const o = d.okonomi;
         const aktiv = !d.bil.salgsdato;
+        const avtaler = avtalerMedKm(d.avtaler, d.avlesninger, iDag()).map(avtaleUt);
         const [faste, budsjetter] = await Promise.all([okonomi.poster(userId, d.bil.id), okonomi.hentBudsjetter(userId, d.bil.id)]);
         const f = d.kmEstimat ? forsikringsgrense(d.kmEstimat.kmPerAar) : null;
         return ok({
@@ -278,7 +321,8 @@ export function lagMcpServer(baseUrl: string, userId: number): McpServer {
             ? { advarsel: `Statens vegvesen oppgir at kjøretøyet er vraket${d.bil.svvAvregistrert ? ` (${d.bil.svvAvregistrert})` : ""}, men bilen er aktiv her. Registrer med scrap_car hvis det stemmer.` }
             : {}),
           kontrakt: kontraktUt(d.bil),
-          forsikring: forsikringUt(d.bil),
+          forsikring: avtaler.find((x) => x.status === "gjeldende") ?? null,
+          forsikringsavtaler: avtaler,
           faste_kostnader: faste.map((p) => ({
             recurring_id: p.id,
             category: p.kategori,
@@ -799,7 +843,7 @@ export function lagMcpServer(baseUrl: string, userId: number): McpServer {
     {
       title: "Endre bil",
       description:
-        "Endrer eller etterfyller felter på en bil: regnr, merke/modell, kallenavn, forsikring (selskap, premie, km-grense, egenandel, fornyelse, betaling), kjøpsopplysninger, anslag-flagg, salgsopplysninger og kontraktsdata (selger, kjøper, bruktimport, tilbehør, serviceavtale, tidligere skader). Felter som utelates beholdes; null tømmer feltet. For salg finnes også sell_car.",
+        "Endrer eller etterfyller felter på en bil: regnr, merke/modell, kallenavn, gjeldende forsikringsavtale (premie, km-grense, egenandel, fornyelse, betaling; bytte av selskap gjøres med upsert_insurance), kjøpsopplysninger, anslag-flagg, salgsopplysninger og kontraktsdata (selger, kjøper, bruktimport, tilbehør, serviceavtale, tidligere skader). Felter som utelates beholdes; null tømmer feltet. For salg finnes også sell_car.",
       inputSchema: {
         car_id: z.number().int().positive(),
         regnr: z.string().min(2).max(10).optional(),
@@ -810,29 +854,24 @@ export function lagMcpServer(baseUrl: string, userId: number): McpServer {
         end_km: kmFelt.nullable().optional().describe("Km ved salg"),
         end_km_estimated: z.boolean().optional(),
         nickname: z.string().max(60).nullable().optional().describe("Kallenavn som vises i stedet for merke/modell"),
-        insurance_company: z.string().max(100).nullable().optional(),
-        insurance_premium_kr_per_year: krBelop.nullable().optional().describe("Årspremie i kroner"),
-        insurance_km_limit: kmFelt.nullable().optional().describe("Kilometergrense per år i forsikringen"),
-        insurance_start_km: kmFelt.nullable().optional().describe("Km-stand da gjeldende forsikringsperiode startet. Siste km i perioden = denne + insurance_km_limit."),
-        insurance_deductible_kr: krBelop.nullable().optional().describe("Egenandel i kroner"),
-        insurance_renewal_date: z.string().regex(ISO).nullable().optional().describe("Neste fornyelse ÅÅÅÅ-MM-DD"),
-        insurance_payment: z.enum(BETALINGSFREKVENSER).nullable().optional().describe("maanedlig, kvartalsvis eller aarlig"),
+        ...avtaleFelter,
       },
       annotations: ENDRE,
     },
     (a) =>
       kjor(async () => {
-        const ore = (v: number | null | undefined) => (v === undefined ? undefined : v === null ? null : tilOre(v));
+        await krevBil(userId, a.car_id, "skriv");
+        const avtale = tilAvtale(a);
+        const harAvtale = Object.values(avtale).some((v) => v !== undefined);
+        if (harAvtale && a.insurance_company !== undefined) {
+          const naa = gjeldendeAvtale((await hentBil(a.car_id, userId))!.avtaler, iDag());
+          if (naa?.selskap && naa.selskap.toLowerCase() !== a.insurance_company?.trim().toLowerCase()) {
+            return feil(`Gjeldende avtale er med ${naa.selskap}. Bruk upsert_insurance: uten insurance_id for å registrere byttet og beholde historikken, eller med insurance_id ${naa.id} for å rette navnet.`);
+          }
+        }
         const b = await t.endreBil(userId, a.car_id, {
           ...tilEndringBil(a),
           kallenavn: a.nickname,
-          forsikringsselskap: a.insurance_company,
-          forsikringspremie: ore(a.insurance_premium_kr_per_year),
-          forsikringKmGrense: a.insurance_km_limit,
-          forsikringStartKm: a.insurance_start_km,
-          forsikringEgenandel: ore(a.insurance_deductible_kr),
-          forsikringFornyelse: a.insurance_renewal_date,
-          forsikringBetaling: a.insurance_payment,
           regnr: a.regnr,
           salgsdato: a.sale_date,
           avslutning: a.ended_as,
@@ -840,6 +879,7 @@ export function lagMcpServer(baseUrl: string, userId: number): McpServer {
           sluttKm: a.end_km,
           sluttKmAnslag: a.end_km_estimated,
         });
+        if (harAvtale) await endreGjeldendeAvtale(userId, b.id, avtale);
         t.oppdaterSider(b.id);
         return ok({ lagret: true, car_id: b.id, bil: `${b.merke} ${b.modell}`, kjopsdato: b.kjopsdato, salgsdato: b.salgsdato, lenke: lenke(`/biler/${b.id}`) });
       }),
@@ -1148,6 +1188,33 @@ export function lagMcpServer(baseUrl: string, userId: number): McpServer {
         const r = await okonomi.opprettPost(userId, { vehicleId: bil.id, kategori: a.category, beskrivelse: a.description ?? null, belop: tilOre(a.amount_kr), frekvens: a.frequency, startDato: a.start_date, sluttDato: a.end_date ?? null });
         t.oppdaterSider(bil.id);
         return ok({ lagret: true, car_id: bil.id, ...r, lenke: lenke(`/kostnader/faste?bil=${bil.id}`) });
+      }),
+  );
+
+  server.registerTool(
+    "upsert_insurance",
+    {
+      title: "Ny eller endret forsikringsavtale",
+      description:
+        "Registrerer en ny forsikringsavtale (f.eks. ved bytte av selskap, også før den starter), en tidligere avtale, eller endrer en eksisterende med insurance_id fra get_car. En ny avtale avslutter den løpende dagen før start_date, og historikken beholdes. Km ved bytte leses av avlesningene når den ikke oppgis.",
+      inputSchema: {
+        car_id: bilId,
+        insurance_id: z.number().int().positive().optional().describe("Utelat for å registrere en ny avtale"),
+        ...avtaleFelter,
+        start_date: z.string().regex(ISO).optional().describe("Første dag avtalen gjelder. Påkrevd for ny avtale."),
+        end_date: z.string().regex(ISO).nullable().optional().describe("Siste dag avtalen gjelder. Utelat for en løpende avtale."),
+        end_km: kmFelt.nullable().optional().describe("Km-stand da avtalen sluttet"),
+      },
+      annotations: ENDRE,
+    },
+    (a) =>
+      kjor(async () => {
+        const bil = await t.velgBil(userId, a.car_id);
+        const data = { ...tilAvtale(a), fraDato: a.start_date, tilDato: a.end_date, sluttKm: a.end_km };
+        const r = a.insurance_id ? await endreAvtale(userId, bil.id, a.insurance_id, data) : await opprettAvtale(userId, bil.id, data);
+        t.oppdaterSider(bil.id);
+        const d = (await hentBil(bil.id, userId))!;
+        return ok({ lagret: true, car_id: bil.id, insurance_id: r.id, forsikringsavtaler: avtalerMedKm(d.avtaler, d.avlesninger, iDag()).map(avtaleUt), lenke: lenke(`/biler/${bil.id}?fane=km`) });
       }),
   );
 

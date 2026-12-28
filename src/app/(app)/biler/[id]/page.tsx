@@ -30,15 +30,37 @@ import { KmTabell } from "@/components/bil/KmTabell";
 import { BudsjettKort } from "@/components/bil/BudsjettKort";
 import { KostnaderFane, lesKostnadFilter } from "@/components/bil/KostnaderFane";
 import { RedigerModal, type Seksjon } from "./RedigerModal";
+import { AvtaleModal, type AvtaleSkjemaData } from "./AvtaleModal";
 import { SalgModal } from "./SalgModal";
 import { angreAvslutning } from "./modal-actions";
 import { kanSkrive } from "@/lib/roller";
 import { Kjorelengde } from "@/components/Kjorelengde";
 import { ForfallLinje, dagerTekst } from "@/components/Paaminnelser";
 import { VedleggListe } from "@/components/Vedlegg";
+import { avtalerMedKm, type AvtaleMedKm } from "@/lib/calc/avtaler";
+import type { Forsikringsavtale } from "@/db/schema";
 import { kmSiste12Mnd } from "@/lib/calc/forsikring";
 import { GalleriOpplasting, KmSkjema, PaaminnelseSkjema, VerdivurderingSkjema } from "./Skjemaer";
 import { settPaaminnelseAktiv, slettKmAvlesning, slettPaaminnelse, slettVerdivurdering } from "./actions";
+
+function avtaleSkjema({ avtale: a, start, slutt }: AvtaleMedKm<Forsikringsavtale>, fastKostnad: boolean): AvtaleSkjemaData {
+  return {
+    id: a.id,
+    selskap: a.selskap ?? "",
+    fra: a.fraDato ?? "",
+    til: a.tilDato ?? "",
+    startKm: a.startKm != null ? String(a.startKm) : "",
+    sluttKm: a.sluttKm != null ? String(a.sluttKm) : "",
+    utledetStartKm: a.startKm == null && start ? start.km : null,
+    utledetSluttKm: a.sluttKm == null && slutt ? slutt.km : null,
+    premie: oreTilInput(a.premie),
+    kmGrense: a.kmGrense,
+    egenandel: oreTilInput(a.egenandel),
+    fornyelse: a.fornyelse ?? "",
+    betaling: a.betaling ?? "",
+    fastKostnad,
+  };
+}
 
 export async function generateMetadata({ params }: PageProps<"/biler/[id]">) {
   const bruker = await krevBruker();
@@ -60,12 +82,15 @@ export default async function BilSide({ params, searchParams }: PageProps<"/bile
   const sp = await searchParams;
   const fane = lesBilFane(sp.fane);
   const kostnadFilter = lesKostnadFilter(sp.filter);
-  const redigerSeksjon = (["grunndata", "kjop", "forsikring", "visning"] as const).find((x) => x === sp.rediger) as Seksjon | undefined;
+  const redigerSeksjon = (["grunndata", "kjop", "visning"] as const).find((x) => x === sp.rediger) as Seksjon | undefined;
   const vistRedigering = skriv && redigerSeksjon ? (sp.vrak === "1" ? ("kjop" as Seksjon) : redigerSeksjon) : null;
   const [budsjetter, postListe] = await Promise.all([hentBudsjetter(bruker.id, bil.id), hentPoster(bruker.id, bil.id)]);
   const leverandorer = fane === "dokumenter" ? await tidligereVerksteder(bruker.id) : [];
-  const harForsikringPost = postListe.some((p) => p.erForsikring && p.aktiv);
   const kmAvl = [...d.avlesninger];
+  const avtaler = avtalerMedKm(d.avtaler, kmAvl, idag);
+  // ?rediger=forsikring åpner gjeldende avtale (eller en ny hvis ingen gjelder), ?avtale=ny|id en bestemt
+  const gjeldende = avtaler.find((a) => a.status === "gjeldende");
+  const valgtAvtale = sp.avtale === "ny" ? null : sp.rediger === "forsikring" ? (gjeldende ?? null) : avtaler.find((a) => String(a.avtale.id) === sp.avtale);
   const k12 = kmSiste12Mnd(kmAvl);
   const faneHref = (f: string, ekstra = "") => `/biler/${bil.id}${f === "oversikt" ? "" : `?fane=${f}`}${ekstra ? `${f === "oversikt" ? "?" : "&"}${ekstra}` : ""}`;
   const vedleggPerEntry = new Map<number, number>();
@@ -118,14 +143,6 @@ export default async function BilSide({ params, searchParams }: PageProps<"/bile
     salgsdato: bil.salgsdato ?? (sp.vrak === "1" ? (bil.svvAvregistrert ?? "") : ""),
     salgspris: oreTilInput(bil.salgspris),
     sluttKm: bil.sluttKm != null ? String(bil.sluttKm) : "",
-    selskap: bil.forsikringsselskap ?? "",
-    premie: oreTilInput(bil.forsikringspremie),
-    kmGrense: bil.forsikringKmGrense,
-    forsikringStartKm: bil.forsikringStartKm,
-    egenandel: oreTilInput(bil.forsikringEgenandel),
-    fornyelse: bil.forsikringFornyelse ?? "",
-    betaling: bil.forsikringBetaling ?? "",
-    harForsikringPost,
     erAktivBil: bil.erAktivBil,
     farge: bil.farge ?? "",
     hovedbildeId: bil.hovedbildeId,
@@ -424,7 +441,7 @@ export default async function BilSide({ params, searchParams }: PageProps<"/bile
             {skriv ? <KmSkjema vehicleId={bil.id} idag={idag} /> : <p className="text-sm muted">Du har bare lesetilgang.</p>}
             <p className="text-xs text-dempet">Km-stand kan ikke være lavere enn forrige avlesning på eller før samme dato.</p>
           </section>
-          <ForsikringKort bil={bil} avlesninger={kmAvl} idag={idag} kanRedigere={skriv} />
+          <ForsikringKort bilId={bil.id} avtaler={avtaler} avlesninger={kmAvl} idag={idag} kanRedigere={skriv} />
           <section className="card space-y-3" aria-labelledby="avlesninger-tittel">
             <div className="flex items-baseline justify-between gap-2">
               <h2 id="avlesninger-tittel" className="h2">Avlesninger</h2>
@@ -465,6 +482,14 @@ export default async function BilSide({ params, searchParams }: PageProps<"/bile
       {skriv && aktiv && (sp.avslutt === "solgt" || sp.avslutt === "vraket") && (
         <SalgModal
           bil={{ id: bil.id, type: sp.avslutt, navn: bil.kallenavn ?? `${bil.merke} ${bil.modell}`, idag, naaKm: o.naaKm ?? null, kjopspris: bil.kjopspris != null ? bil.kjopspris / 100 : null, kjopsdato: bil.kjopsdato }}
+        />
+      )}
+      {skriv && valgtAvtale !== undefined && (
+        <AvtaleModal
+          key={valgtAvtale?.avtale.id ?? "ny"}
+          vehicleId={bil.id}
+          avtale={valgtAvtale && avtaleSkjema(valgtAvtale, postListe.some((p) => p.forsikringsavtaleId === valgtAvtale.avtale.id && p.aktiv))}
+          lopende={avtaler.find((a) => !a.avtale.tilDato)?.avtale.selskap ?? (avtaler.some((a) => !a.avtale.tilDato) ? "Den løpende avtalen" : null)}
         />
       )}
       {vistRedigering && <RedigerModal bil={modalData} start={vistRedigering} svvAktiv={await harSvvNokkel()} />}

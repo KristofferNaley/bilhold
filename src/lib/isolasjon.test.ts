@@ -48,11 +48,12 @@ describe.skipIf(!url)("isolasjon mellom brukere (database)", async () => {
   const s = await import("@/db/schema");
   const t = await import("./tjenester");
   const okonomi = await import("./okonomi-tjenester");
+  const forsikring = await import("./forsikring-tjenester");
   const dok = await import("./dokumenter");
   const { lagreFil, validerFil, filFinnes } = await import("./uploads");
 
   let A: AppUser, B: AppUser;
-  let bilA = 0, bilB = 0, oppf = 0, vedlegg = 0, post = 0, paaminnelse = 0, verdi = 0, km = 0, slettet = 0, kandidat = 0;
+  let bilA = 0, bilB = 0, oppf = 0, vedlegg = 0, post = 0, paaminnelse = 0, verdi = 0, km = 0, slettet = 0, kandidat = 0, avtale = 0;
   let filsti = "";
 
   const nyBruker = async (navn: string) =>
@@ -64,7 +65,7 @@ describe.skipIf(!url)("isolasjon mellom brukere (database)", async () => {
       await Promise.all([
         db.select().from(s.vehicle).where(eq(s.vehicle.id, bilB)),
         db.select().from(s.vehicleMember).where(eq(s.vehicleMember.vehicleId, bilB)),
-        ...[s.entry, s.attachment, s.odometerReading, s.valuation, s.reminder, s.gjentakendePost, s.budsjett, s.importLogg, s.slettetOppforing, s.opplastingslenke].map((tab) =>
+        ...[s.entry, s.attachment, s.odometerReading, s.valuation, s.reminder, s.gjentakendePost, s.budsjett, s.importLogg, s.slettetOppforing, s.opplastingslenke, s.forsikringsavtale].map((tab) =>
           db.select().from(tab).where(eq(tab.vehicleId, bilB)).orderBy(tab.id),
         ),
         db.select().from(s.kandidat).where(eq(s.kandidat.userId, B.id)),
@@ -92,6 +93,7 @@ describe.skipIf(!url)("isolasjon mellom brukere (database)", async () => {
     paaminnelse = (await db.select().from(s.reminder).where(eq(s.reminder.vehicleId, bilB)))[0]!.id;
     await okonomi.opprettPost(B.id, { vehicleId: bilB, kategori: "forsikring", beskrivelse: `${HEMMELIG}post`, belop: 100_000, frekvens: "aarlig", startDato: "2027-01-01", sluttDato: null });
     post = (await db.select().from(s.gjentakendePost).where(eq(s.gjentakendePost.vehicleId, bilB)))[0]!.id;
+    avtale = (await forsikring.opprettAvtale(B.id, bilB, { selskap: `${HEMMELIG}selskap`, fraDato: "2026-01-01" })).id;
     await okonomi.opprettKandidat(B.id, { navn: `${HEMMELIG}kandidat`, pris: 1 });
     kandidat = (await db.select().from(s.kandidat).where(eq(s.kandidat.userId, B.id)))[0]!.id;
   });
@@ -129,7 +131,7 @@ describe.skipIf(!url)("isolasjon mellom brukere (database)", async () => {
       add_odometer: [{ car_id: bilB, km: 9999 }],
       add_valuation: [{ car_id: bilB, value_kr: 1 }],
       add_reminder: [{ car_id: bilB, type: "dekk", interval_months: 6 }],
-      update_car: [{ car_id: bilB, nickname: "tatt" }],
+      update_car: [{ car_id: bilB, nickname: "tatt" }, { car_id: bilB, insurance_company: "tatt" }],
       sell_car: [{ car_id: bilB, date: "2026-06-01", price_kr: 1 }],
       scrap_car: [{ car_id: bilB, date: "2026-06-01" }],
       update_entry: [{ entry_id: oppf, amount_kr: 1 }],
@@ -141,6 +143,7 @@ describe.skipIf(!url)("isolasjon mellom brukere (database)", async () => {
       update_document: [{ document_id: vedlegg, name: "tatt" }],
       set_budget: [{ car_id: bilB, year: 2026, amount_kr: 1 }],
       upsert_recurring: [{ car_id: bilB, recurring_id: post, amount_kr: 1 }, { car_id: bilA, recurring_id: post, amount_kr: 1 }],
+      upsert_insurance: [{ car_id: bilB, start_date: "2026-06-01" }, { car_id: bilB, insurance_id: avtale, insurance_company: "tatt" }, { car_id: bilA, insurance_id: avtale, insurance_company: "tatt" }],
       add_charging: [{ car_id: bilB, date: "2026-06-01", kwh: 1, amount_kr: 1, location: "hjemme" }],
     };
     const uten = ["list_cars", "compare_cars", "get_timeline", "get_attention_list", "svv_lookup", "add_car", "add_candidate"];
@@ -193,6 +196,12 @@ describe.skipIf(!url)("isolasjon mellom brukere (database)", async () => {
     await prov(opp.slettOppforingAction(skjema({ id: oppf })));
     await prov(opp.gjenopprettAction(skjema({ id: slettet })));
     await prov(opp.lagreOppforing(null, skjema({ vehicle_id: bilA, kategori: "service", dato: "2026-06-01", belop: 1, utfort: paaminnelse })));
+    const fors = await import("@/app/(app)/biler/[id]/forsikring-actions");
+    for (const vehicle_id of [bilA, bilB]) {
+      await prov(fors.lagreAvtale(null, skjema({ vehicle_id, avtale_id: avtale, selskap: "tatt", fra: "2026-02-01" })));
+      await prov(fors.slettAvtaleAction(null, skjema({ vehicle_id, avtale_id: avtale })));
+    }
+    await prov(fors.lagreAvtale(null, skjema({ vehicle_id: bilB, selskap: "tatt", fra: "2027-02-01" })));
     await prov(sml.fjernKandidat(skjema({ id: kandidat })));
     expect(await tilstand()).toBe(for_);
   });
@@ -235,6 +244,7 @@ describe.skipIf(!url)("isolasjon mellom brukere (database)", async () => {
     const b = await eksportData(B.id);
     expect(b.biler).toHaveLength(1);
     expect(b.vedlegg).toHaveLength(1);
+    expect(b.forsikringsavtaler).toHaveLength(1);
     expect(JSON.stringify(b)).not.toContain("passordHash");
     const { GET } = await import("@/app/api/eksport/route");
     innlogget.bruker = B;

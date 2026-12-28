@@ -134,6 +134,13 @@
       "when": 1798195687845,
       "tag": "0018_hendelse",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798460129698,
+      "tag": "0019_forsikringsavtale",
+      "breakpoints": true
     }
   ]
 }

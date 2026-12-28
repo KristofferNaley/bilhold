@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@/db";
-import { attachment, entry, odometerReading, reminder, valuation, vehicle, vehicleMember, type Entry, type Vehicle } from "@/db/schema";
+import { attachment, entry, forsikringsavtale, odometerReading, reminder, valuation, vehicle, vehicleMember, type Entry, type Vehicle } from "@/db/schema";
 import { finnBil, type Rolle } from "./tilgang";
 import { kanSkrive } from "./roller";
 import { bilokonomi, kostnadIAar, type Bilokonomi } from "./calc";
@@ -106,12 +106,13 @@ export async function hentBil(id: number, userId: number, idag = iDag()) {
   const t = await finnBil(userId, id, "les");
   if (!t) return null;
   const { bil, rolle } = t;
-  const [entries, avlesninger, vurderinger, paaminnelser, vedlegg] = await Promise.all([
+  const [entries, avlesninger, vurderinger, paaminnelser, vedlegg, avtaler] = await Promise.all([
     db.select().from(entry).where(eq(entry.vehicleId, id)).orderBy(desc(entry.dato), desc(entry.id)),
     db.select().from(odometerReading).where(eq(odometerReading.vehicleId, id)).orderBy(desc(odometerReading.dato), desc(odometerReading.km)),
     db.select().from(valuation).where(eq(valuation.vehicleId, id)).orderBy(desc(valuation.dato)),
     db.select().from(reminder).where(eq(reminder.vehicleId, id)).orderBy(asc(reminder.id)),
     db.select().from(attachment).where(eq(attachment.vehicleId, id)).orderBy(desc(attachment.opprettet)),
+    db.select().from(forsikringsavtale).where(eq(forsikringsavtale.vehicleId, id)),
   ]);
   return {
     ...oversikt(bil, { entries, avlesninger, vurderinger, paaminnelser }, idag),
@@ -121,6 +122,7 @@ export async function hentBil(id: number, userId: number, idag = iDag()) {
     vurderinger,
     paaminnelser,
     vedlegg,
+    avtaler,
   };
 }
 

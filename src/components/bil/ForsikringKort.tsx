@@ -1,39 +1,96 @@
 import Link from "next/link";
 import { Verdi } from "@/components/ui";
+import { fornyelseFor, type AvtaleKm, type AvtaleMedKm } from "@/lib/calc/avtaler";
 import { grenseAndel, kmSiste12Mnd, prognoseGrense } from "@/lib/calc/forsikring";
 import type { Avlesning } from "@/lib/calc/kmPerAar";
 import { dato, km, kr } from "@/lib/format";
-import type { Vehicle } from "@/db/schema";
+import type { Forsikringsavtale } from "@/db/schema";
 
 const BETALING = { maanedlig: "Månedlig", kvartalsvis: "Kvartalsvis", aarlig: "Årlig" } as const;
+type Avtale = AvtaleMedKm<Forsikringsavtale>;
 
-/** Forsikringskortet på «Km og forsikring»: km-grense, brukt andel siste 12 mnd, prognose og avtalen. */
-export function ForsikringKort({ bil, avlesninger, idag, kanRedigere }: { bil: Vehicle; avlesninger: Avlesning[]; idag: string; kanRedigere: boolean }) {
-  const grense = bil.forsikringKmGrense;
-  const startKm = bil.forsikringStartKm;
-  const prog = grense && bil.forsikringFornyelse ? prognoseGrense({ avlesninger, grense, fornyelse: bil.forsikringFornyelse, idag, startKm }) : null;
-  // Med oppgitt start-km regnes bruken fra avtalestart; ellers siste 12 måneder
-  const fraStart = startKm != null && prog != null;
-  const k12 = fraStart ? { km: prog.kmHittil } : kmSiste12Mnd(avlesninger);
-  const andel = k12 ? grenseAndel(k12.km, grense) : null;
-  const sluttKm = startKm != null && grense ? startKm + grense : null;
-  const prosent = andel == null ? 0 : Math.min(100, andel * 100);
-  const farge = andel == null ? "bg-accent" : andel >= 1 ? "bg-feil" : andel >= 0.9 ? "bg-advarsel" : "bg-accent";
-  const harNoe = grense || bil.forsikringsselskap || bil.forsikringspremie || bil.forsikringFornyelse || bil.forsikringEgenandel;
+const kmTekst = (v: AvtaleKm | null) => (v ? `${v.anslag ? "ca. " : ""}${km(v.km)}` : "ukjent km");
+const periode = (a: Forsikringsavtale) => `${a.fraDato ? dato(a.fraDato) : "Ukjent start"} – ${a.tilDato ? dato(a.tilDato) : "løpende"}`;
+
+/** Forsikringskortet på «Km og forsikring»: bruk mot km-grensen i gjeldende avtale, og historikken over alle avtaler. */
+export function ForsikringKort({ bilId, avtaler, avlesninger, idag, kanRedigere }: { bilId: number; avtaler: Avtale[]; avlesninger: Avlesning[]; idag: string; kanRedigere: boolean }) {
+  const naa = avtaler.find((a) => a.status === "gjeldende");
+  const kommende = avtaler.filter((a) => a.status === "kommende").reverse();
+  const tidligere = avtaler.filter((a) => a.status === "avsluttet");
   return (
     <section className="card space-y-4" aria-labelledby="forsikring-tittel">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="forsikring-tittel" className="h2">
           Forsikring
         </h2>
         {kanRedigere && (
-          <Link href={`/biler/${bil.id}?fane=km&rediger=forsikring`} className="btn">
-            {harNoe ? "Rediger" : "Legg inn"}
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            {naa && (
+              <Link href={`/biler/${bilId}?fane=km&avtale=${naa.avtale.id}`} scroll={false} className="btn">
+                Rediger
+              </Link>
+            )}
+            <Link href={`/biler/${bilId}?fane=km&avtale=ny`} scroll={false} className="btn">
+              {avtaler.length ? "Ny avtale" : "Legg inn"}
+            </Link>
+          </div>
         )}
       </div>
-      {!harNoe && <p className="text-sm text-dempet">Ingen forsikring er lagt inn ennå.</p>}
+      {!naa && <p className="text-sm text-dempet">{avtaler.length ? "Ingen avtale gjelder i dag." : "Ingen forsikring er lagt inn ennå."}</p>}
+      {naa && <Gjeldende a={naa} avlesninger={avlesninger} idag={idag} />}
+      <Liste tittel={kommende.length > 1 ? "Kommende avtaler" : "Kommende avtale"} avtaler={kommende} bilId={bilId} kanRedigere={kanRedigere} />
+      <Liste tittel="Tidligere avtaler" avtaler={tidligere} bilId={bilId} kanRedigere={kanRedigere} />
+    </section>
+  );
+}
 
+function Liste({ tittel, avtaler, bilId, kanRedigere }: { tittel: string; avtaler: Avtale[]; bilId: number; kanRedigere: boolean }) {
+  if (avtaler.length === 0) return null;
+  return (
+    <div className="border-t border-kant pt-4">
+      <h3 className="text-sm font-semibold">{tittel}</h3>
+      <ul className="divide-y divide-kant">
+        {avtaler.map(({ avtale: a, status, start, slutt, kjort }) => (
+          <li key={a.id} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 py-3 text-sm">
+            <div className="min-w-0">
+              <div className="font-medium">{a.selskap ?? <span className="muted italic">selskap ikke oppgitt</span>}</div>
+              <div className="text-dempet tabular-nums">{periode(a)}</div>
+              {(status === "avsluttet" || start) && (
+                <div className="text-dempet tabular-nums">
+                  {status === "avsluttet" ? `${kmTekst(start)} – ${kmTekst(slutt)}` : `Starter på ${kmTekst(start)}`}
+                </div>
+              )}
+            </div>
+            <div className="text-right tabular-nums">
+              {kjort != null && <div className="font-medium">{km(kjort)} kjørt</div>}
+              {a.premie != null && <div className="text-dempet">{kr(a.premie)} per år</div>}
+              {kanRedigere && (
+                <Link href={`/biler/${bilId}?fane=km&avtale=${a.id}`} scroll={false} className="lenke" aria-label={`Rediger avtalen med ${a.selskap ?? "ukjent selskap"}`}>
+                  Rediger
+                </Link>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Gjeldende({ a: { avtale, start }, avlesninger, idag }: { a: Avtale; avlesninger: Avlesning[]; idag: string }) {
+  const grense = avtale.kmGrense;
+  const fornyelse = fornyelseFor(avtale);
+  const prog = grense && fornyelse ? prognoseGrense({ avlesninger, grense, fornyelse, idag, startKm: start?.km, fra: avtale.fraDato, til: avtale.tilDato }) : null;
+  // Når avtalens start er kjent, regnes bruken derfra; ellers siste 12 måneder
+  const fraStart = prog != null && (start != null || avtale.fraDato != null);
+  const k12 = fraStart ? { km: prog.kmHittil } : kmSiste12Mnd(avlesninger);
+  const andel = k12 ? grenseAndel(k12.km, grense) : null;
+  const prosent = andel == null ? 0 : Math.min(100, andel * 100);
+  const farge = andel == null ? "bg-accent" : andel >= 1 ? "bg-feil" : andel >= 0.9 ? "bg-advarsel" : "bg-accent";
+  const sluttTekst = prog && `${prog.slutt === prog.fornyelse ? "fornyelsen" : "avtaleslutt"} ${dato(prog.slutt)}`;
+  const manglerStart = !!avtale.fraDato && !start;
+  return (
+    <>
       <div className="space-y-2">
         <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
           <span className="text-dempet">Km-grense per år</span>
@@ -43,7 +100,7 @@ export function ForsikringKort({ bil, avlesninger, idag, kanRedigere }: { bil: V
           <>
             <div
               role="progressbar"
-              aria-label="Brukt av km-grensen siste 12 måneder"
+              aria-label={`Brukt av km-grensen ${fraStart ? "i avtaleperioden" : "siste 12 måneder"}`}
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={k12 ? Math.round(prosent) : undefined}
@@ -57,48 +114,57 @@ export function ForsikringKort({ bil, avlesninger, idag, kanRedigere }: { bil: V
                   <span className="font-medium tabular-nums">{km(k12.km)}</span> av {km(grense)} {fraStart ? "i avtaleperioden" : "siste 12 mnd"} ({Math.round((andel ?? 0) * 100)} %)
                 </>
               ) : (
-                <span className="text-dempet">Trenger avlesninger som dekker 12 måneder for å regne ut brukt andel.</span>
+                <span className="text-dempet">Trenger km ved start av avtalen, eller avlesninger som dekker 12 måneder, for å regne ut brukt andel.</span>
               )}
             </p>
           </>
         ) : null}
-        {startKm != null && (
+        {prog?.startKm != null && (
           <p className="text-sm text-dempet">
-            Avtalen startet på <span className="tabular-nums text-tekst">{km(startKm)}</span>
-            {sluttKm != null && <> · siste km i perioden: <span className="font-medium tabular-nums text-tekst">{km(sluttKm)}</span></>}
+            Perioden startet {dato(prog.aarStart)} på <span className="tabular-nums text-tekst">{km(prog.startKm)}</span> · siste km i perioden:{" "}
+            <span className="font-medium tabular-nums text-tekst">{km(prog.startKm + grense!)}</span>
           </p>
         )}
-        {grense && !bil.forsikringFornyelse && <p className="text-sm text-dempet">Legg inn fornyelsesdato for å få prognose.</p>}
+        {manglerStart && <p className="text-sm text-dempet">Km ved start av avtalen er ikke kjent ennå. Registrer km-stand, så regnes den ut.</p>}
+        {grense && !fornyelse && <p className="text-sm text-dempet">Legg inn fornyelsesdato for å få prognose.</p>}
         {prog && (
           <p className={`rounded-lg px-3 py-2 text-sm ${prog.naasFoerFornyelse ? "bg-advarsel-flate text-advarsel" : "bg-kant/50 text-dempet"}`}>
             {prog.alleredeNadd
               ? `Grensen er nådd i inneværende forsikringsår (${km(prog.kmHittil)} siden ${dato(prog.aarStart)}).`
               : prog.naasFoerFornyelse
-                ? `Grensen nås omtrent ${dato(prog.grenseNaas!)}, før fornyelsen ${dato(prog.fornyelse)}. Forventet ${km(prog.forventetVedFornyelse)} ved fornyelse.`
-                : `Forventet ${km(prog.forventetVedFornyelse)} ved fornyelsen ${dato(prog.fornyelse)}. Grensen nås ikke før da.`}
+                ? `Grensen nås omtrent ${dato(prog.grenseNaas!)}, før ${sluttTekst}. Forventet ${km(prog.forventetVedFornyelse)} da.`
+                : `Forventet ${km(prog.forventetVedFornyelse)} ved ${sluttTekst}. Grensen nås ikke før da.`}
             {prog.delvis && " (Beregnet fra første avlesning, ikke hele forsikringsåret.)"}
           </p>
         )}
       </div>
 
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-3">
         <div>
           <dt className="text-xs text-dempet">Selskap</dt>
-          <dd>{bil.forsikringsselskap ?? <span className="muted italic">ikke oppgitt</span>}</dd>
+          <dd>{avtale.selskap ?? <span className="muted italic">ikke oppgitt</span>}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-dempet">Avtaleperiode</dt>
+          <dd className="tabular-nums">{periode(avtale)}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-dempet">Km ved start</dt>
+          <dd className="tabular-nums">{start ? kmTekst(start) : <span className="muted italic">ikke kjent</span>}</dd>
         </div>
         <div>
           <dt className="text-xs text-dempet">Premie per år</dt>
-          <dd className="tabular-nums">{bil.forsikringspremie != null ? <Verdi>{kr(bil.forsikringspremie)}</Verdi> : <span className="muted italic">ikke oppgitt</span>}{bil.forsikringBetaling && <span className="block text-xs text-dempet">{BETALING[bil.forsikringBetaling]} betaling</span>}</dd>
+          <dd className="tabular-nums">{avtale.premie != null ? <Verdi>{kr(avtale.premie)}</Verdi> : <span className="muted italic">ikke oppgitt</span>}{avtale.betaling && <span className="block text-xs text-dempet">{BETALING[avtale.betaling]} betaling</span>}</dd>
         </div>
         <div>
           <dt className="text-xs text-dempet">Fornyelse</dt>
-          <dd>{bil.forsikringFornyelse ? dato(bil.forsikringFornyelse) : <span className="muted italic">ikke oppgitt</span>}</dd>
+          <dd>{avtale.fornyelse ? dato(avtale.fornyelse) : <span className="muted italic">ikke oppgitt</span>}</dd>
         </div>
         <div>
           <dt className="text-xs text-dempet">Egenandel</dt>
-          <dd className="tabular-nums">{bil.forsikringEgenandel != null ? kr(bil.forsikringEgenandel) : <span className="muted italic">ikke oppgitt</span>}</dd>
+          <dd className="tabular-nums">{avtale.egenandel != null ? kr(avtale.egenandel) : <span className="muted italic">ikke oppgitt</span>}</dd>
         </div>
       </dl>
-    </section>
+    </>
   );
 }

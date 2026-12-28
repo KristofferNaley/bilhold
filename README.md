@@ -57,6 +57,7 @@ Hver bruker har egne biler og ser bare dem. Det finnes ingen åpen registrering.
 - **Avslutning:** en bil avsluttes som **solgt** eller **vraket**. Ved vraking er «salgsprisen» vrakpanten. EU-frist og påminnelser skjules for avsluttede biler.
 - **Vraket hos SVV:** hvis SVV oppgir status «Vraket» (kode `VRAKET`, «Endelig avregistrert Vraket») for en bil som er aktiv i appen, vises et varsel med en knapp for å registrere vrakingen.
 - **Dokumenter:** dokumenter per bil har typer som kjøpekontrakt, salgskontrakt, vognkort, kontrollseddel, tilstandsrapport, servicehefte, faktura, kvittering, forsikring og annet.
+- **Forsikringsavtaler:** hver avtale har selskap, periode og km ved start og slutt. En ny avtale kan legges inn før den starter, og avslutter den løpende dagen før. Kjørte km regnes bare mot avtalen som gjelder. Mangler km ved byttet, leses den av avlesningene rundt datoen og merkes «ca.».
 - **Kontraktsdata:** selger, kjøper, bruktimport, tilbehør, serviceavtale og tidligere skader.
 - **Bilparken:** tidslinje over alle eierskap og total kostnad per år, med drift og verditap fordelt jevnt over eierperioden.
 
@@ -85,7 +86,7 @@ Bilhold har en MCP-server på `/api/mcp`, så du kan snakke med Claude om bilene
 **Verktøy:**
 - **Lese:** `list_cars`, `get_car`, `list_entries`, `compare_cars`, `get_timeline`, `svv_lookup`, `list_documents`, `read_document`, `list_deleted_entries`
 - **Legge inn:** `add_car`, `add_entry`, `import_entries`, `add_odometer`, `add_valuation`, `add_reminder`, `create_upload_link`
-- **Endre:** `update_car`, `update_entry`, `sell_car`, `scrap_car`, `set_document_type`
+- **Endre:** `update_car`, `update_entry`, `sell_car`, `scrap_car`, `upsert_insurance`, `set_document_type`
 - **Slette:** `delete_entry` krever `confirm: true`, og oppføringen kan gjenopprettes med `restore_entry` i 30 dager. Vedleggene blir liggende på bilen.
 
 **Usikre tall:**
