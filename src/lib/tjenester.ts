@@ -293,6 +293,7 @@ export async function opprettBil(userId: number, b: NyBil): Promise<{ bil: Vehic
     ...rest,
     kjopsdato: b.kjopsdato ?? null,
     kjopspris: b.kjopspris ?? null,
+    omregistreringsavgift: b.omregistreringsavgift ?? null,
     startKm: b.startKm ?? null,
     salgsdato: b.salgsdato ?? null,
     avslutning: b.salgsdato ? (b.avslutning ?? "solgt") : null,
@@ -455,7 +456,10 @@ export interface EndringBil {
   aarsmodell?: number | null;
   drivstofftype?: string | null;
   kjopsdato?: string | null;
-  kjopspris?: number | null; // øre
+  kjopspris?: number | null; // øre, uten omregistreringsavgift
+  omregistreringsavgift?: number | null; // øre
+  /** Avgiften ligger også som oppføring, og skal ikke telles to ganger */
+  omregistreringFortSomUtgift?: boolean;
   startKm?: number | null;
   startKmAnslag?: boolean;
   salgsdato?: string | null;
@@ -493,13 +497,14 @@ export function validerBil(b: {
   salgspris: number | null;
   sluttKm: number | null;
   kjopspris: number | null;
+  omregistreringsavgift?: number | null;
 }) {
   if (b.kjopsdato) sjekkDato(b.kjopsdato, "Kjøpsdato");
   if (b.salgsdato) sjekkDato(b.salgsdato, "Salgsdato");
   if (b.kjopsdato && b.salgsdato && b.salgsdato < b.kjopsdato) throw new Valideringsfeil("Salgsdato kan ikke være før kjøpsdato.");
   if (!b.salgsdato && (b.salgspris != null || b.sluttKm != null)) throw new Valideringsfeil("Salgspris og km ved salg krever salgsdato.");
   if (b.startKm != null && b.sluttKm != null && b.sluttKm < b.startKm) throw new Valideringsfeil("Km ved salg kan ikke være lavere enn km ved kjøp.");
-  for (const [v, l] of [[b.kjopspris, "Kjøpspris"], [b.salgspris, "Salgspris"]] as const) {
+  for (const [v, l] of [[b.kjopspris, "Kjøpspris"], [b.omregistreringsavgift, "Omregistreringsavgift"], [b.salgspris, "Salgspris"]] as const) {
     if (v != null && v < 0) throw new Valideringsfeil(`${l} kan ikke være negativ.`);
   }
 }

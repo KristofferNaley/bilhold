@@ -13,6 +13,7 @@ export interface BilVerdier {
   drivstofftype: string;
   kjopsdato: string;
   kjopspris: string;
+  omregistreringsavgift: string;
   start_km: string;
   salgsdato: string;
   salgspris: string;
@@ -30,7 +31,7 @@ export interface BilVerdier {
 }
 
 export const TOM_BIL: BilVerdier = {
-  regnr: "", merke: "", modell: "", aarsmodell: "", drivstofftype: "", kjopsdato: "", kjopspris: "", start_km: "",
+  regnr: "", merke: "", modell: "", aarsmodell: "", drivstofftype: "", kjopsdato: "", kjopspris: "", omregistreringsavgift: "", start_km: "",
   salgsdato: "", salgspris: "", slutt_km: "", notat: "", start_km_anslag: false, slutt_km_anslag: false,
   selger: "", kjoper: "", bruktimportert: "", tilbehor: "", serviceavtale: "", tidligere_skader: "", avslutning: "solgt",
 };
@@ -144,9 +145,13 @@ export function BilSkjema({ start, svvAktiv }: { start: BilVerdier; svvAktiv: bo
           <h2 className="h2">Kjøp</h2>
           <p className="text-xs muted">Kan stå tomt for eldre biler. Det som mangler vises som «ikke beregnet».</p>
         </div>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2">
           <Felt label="Kjøpsdato" name="kjopsdato" type="date" value={v.kjopsdato} onChange={sett("kjopsdato")} />
           <Felt label="Kjøpspris (kr)" name="kjopspris" value={v.kjopspris} onChange={sett("kjopspris")} inputMode="decimal" placeholder="389 000" />
+          <div>
+            <Felt label="Omregistreringsavgift (kr)" name="omregistreringsavgift" value={v.omregistreringsavgift} onChange={sett("omregistreringsavgift")} inputMode="decimal" />
+            <span className="hint">Ligger den i kjøpsprisen, trekk den fra der, eller la dette feltet stå tomt.</span>
+          </div>
           <div>
             <Felt label="Km ved kjøp" name="start_km" value={v.start_km} onChange={sett("start_km")} inputMode="numeric" placeholder="28 400" />
             <Avkrysning name="start_km_anslag" checked={v.start_km_anslag} onChange={(c) => setV((x) => ({ ...x, start_km_anslag: c }))}>

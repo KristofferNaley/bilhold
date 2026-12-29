@@ -4,7 +4,7 @@ import { db } from "@/db";
 import { attachment, entry, forsikringsavtale, odometerReading, reminder, valuation, vehicle, vehicleMember, type Entry, type Vehicle } from "@/db/schema";
 import { finnBil, type Rolle } from "./tilgang";
 import { kanSkrive } from "./roller";
-import { bilokonomi, kostnadIAar, type Bilokonomi } from "./calc";
+import { avgiftITillegg, bilokonomi, kostnadIAar, type Bilokonomi } from "./calc";
 import { forfallForBil, type PaaminnelseMedForfall } from "./reminders";
 import { iDag } from "./dato";
 import { kmPerAar, kmPerAarHele, type Avlesning, type KmEstimat } from "./calc/kmPerAar";
@@ -213,7 +213,7 @@ export async function bilvalg(userId: number) {
 }
 export type Bilvalg = Awaited<ReturnType<typeof bilvalg>>[number];
 
-/** Tidslinje over alle eierskap, med kostnad per år (drift + fordelt verditap). */
+/** Tidslinje over alle eierskap, med kostnad per år (drift + fordelt verditap + omregistreringsavgift). */
 export async function hentTidslinje(userId: number, idag = iDag()) {
   const park = await hentBilpark(userId, idag);
   const ider = park.map((b) => b.bil.id);
@@ -224,7 +224,7 @@ export async function hentTidslinje(userId: number, idag = iDag()) {
         .where(inArray(entry.vehicleId, ider))
     : [];
   const perAar = kostnadPerAar(
-    park.map((b) => ({ id: b.bil.id, kjopsdato: b.bil.kjopsdato, salgsdato: b.bil.salgsdato, verditap: b.okonomi.verditap })),
+    park.map((b) => ({ id: b.bil.id, kjopsdato: b.bil.kjopsdato, salgsdato: b.bil.salgsdato, verditap: b.okonomi.verditap, avgift: avgiftITillegg(b.bil) })),
     oppforinger,
     idag,
   );

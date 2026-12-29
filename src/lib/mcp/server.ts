@@ -187,7 +187,9 @@ const bilFelter = {
   year: z.number().int().min(1886).max(2100).nullable().optional().describe("Årsmodell"),
   fuel: z.string().max(50).nullable().optional(),
   purchase_date: z.string().regex(ISO).nullable().optional().describe("Kjøpsdato. Utelat hvis ukjent."),
-  purchase_price_kr: krBelop.nullable().optional().describe("Kjøpspris. Utelat hvis ukjent."),
+  purchase_price_kr: krBelop.nullable().optional().describe("Kjøpspris uten omregistreringsavgift. Utelat hvis ukjent."),
+  registration_transfer_fee_kr: krBelop.nullable().optional().describe("Omregistreringsavgift betalt ved kjøpet. Teller i totalkostnaden, ikke i verditapet. Ikke trekk den fra kjøpsprisen uten at brukeren har bekreftet at den var med."),
+  registration_transfer_fee_logged_as_entry: z.boolean().optional().describe("true hvis avgiften også ligger som oppføring, så den ikke telles to ganger"),
   start_km: kmFelt.nullable().optional().describe("Km ved kjøp. Utelat hvis ukjent – ikke gjett."),
   start_km_estimated: z.boolean().optional().describe("true hvis start_km er et anslag"),
   note: z.string().max(2000).nullable().optional(),
@@ -206,6 +208,8 @@ interface BilArgs {
   fuel?: string | null;
   purchase_date?: string | null;
   purchase_price_kr?: number | null;
+  registration_transfer_fee_kr?: number | null;
+  registration_transfer_fee_logged_as_entry?: boolean;
   start_km?: number | null;
   start_km_estimated?: boolean;
   note?: string | null;
@@ -225,6 +229,8 @@ function tilEndringBil(a: BilArgs): t.EndringBil {
     drivstofftype: a.fuel,
     kjopsdato: a.purchase_date,
     kjopspris: a.purchase_price_kr === undefined ? undefined : a.purchase_price_kr === null ? null : tilOre(a.purchase_price_kr),
+    omregistreringsavgift: a.registration_transfer_fee_kr === undefined ? undefined : a.registration_transfer_fee_kr === null ? null : tilOre(a.registration_transfer_fee_kr),
+    omregistreringFortSomUtgift: a.registration_transfer_fee_logged_as_entry,
     startKm: a.start_km,
     startKmAnslag: a.start_km_estimated,
     notat: a.note,
@@ -318,7 +324,7 @@ export function lagMcpServer(baseUrl: string, userId: number): McpServer {
           aarsmodell: d.bil.aarsmodell,
           drivstoff: d.bil.drivstofftype,
           status: aktiv ? "aktiv" : "solgt",
-          kjopt: { dato: d.bil.kjopsdato, pris_kr: kr(d.bil.kjopspris), km: d.bil.startKm, km_anslag: d.bil.startKmAnslag },
+          kjopt: { dato: d.bil.kjopsdato, pris_kr: kr(d.bil.kjopspris), omregistreringsavgift_kr: kr(d.bil.omregistreringsavgift), omregistreringsavgift_fort_som_utgift: d.bil.omregistreringFortSomUtgift, km: d.bil.startKm, km_anslag: d.bil.startKmAnslag },
           solgt: d.bil.salgsdato
             ? {
                 avslutning: d.bil.avslutning ?? "solgt",
@@ -450,6 +456,7 @@ export function lagMcpServer(baseUrl: string, userId: number): McpServer {
             kjort_km_anslag: o.kjortKmAnslag,
             km_per_aar: kmEstimat?.kmPerAar ?? null,
             kjopt_kr: kr(bil.kjopspris),
+            omregistreringsavgift_kr: kr(bil.omregistreringsavgift),
             verditap_kr: kr(o.verditap),
             drift_kr: kr(o.driftskostnad),
             totalt_kr: kr(o.totalkostnad),
@@ -465,7 +472,7 @@ export function lagMcpServer(baseUrl: string, userId: number): McpServer {
     {
       title: "Tidslinje og kostnad per år",
       description:
-        "Alle eierskap på en tidslinje og total bilkostnad per kalenderår: drift (utgifter) + verditap fordelt jevnt over eierperioden. Utgifter med usikker dato er merket som anslått.",
+        "Alle eierskap på en tidslinje og total bilkostnad per kalenderår: drift (utgifter) + verditap fordelt jevnt over eierperioden + omregistreringsavgift i kjøpsåret. Utgifter med usikker dato er merket som anslått.",
       annotations: LES,
     },
     () =>
@@ -483,7 +490,8 @@ export function lagMcpServer(baseUrl: string, userId: number): McpServer {
             herav_anslatt_dato_kr: kr(r.driftAnslatt),
             verditap_fordelt_kr: kr(r.verditap),
             verditap_er_estimat: r.verditapEstimat,
-            per_bil: Object.entries(r.perBil).map(([id, v]) => ({ bil: navn.get(Number(id)), drift_kr: kr(v.drift), verditap_kr: kr(v.verditap) })),
+            omregistreringsavgift_kr: kr(r.avgift),
+            per_bil: Object.entries(r.perBil).map(([id, v]) => ({ bil: navn.get(Number(id)), drift_kr: kr(v.drift), verditap_kr: kr(v.verditap), omregistreringsavgift_kr: kr(v.avgift) })),
           })),
           ufordelt_kr: kr(perAar.ufordelt),
         });

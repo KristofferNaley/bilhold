@@ -3,6 +3,7 @@
  * - Oppføringer med eksakt dato, måned eller år havner i sitt år.
  * - Oppføringer med presisjon "eierperiode" fordeles jevnt (per dag) over eierperioden.
  * - Verditapet fordeles jevnt (per dag) over eierperioden. For aktive biler er det et estimat.
+ * - Omregistreringsavgiften havner i kjøpsåret.
  * Rene funksjoner; datoer som ÅÅÅÅ-MM-DD.
  */
 import { dagerMellom } from "../dato";
@@ -13,6 +14,8 @@ export interface PeriodeBil {
   kjopsdato: string | null;
   salgsdato: string | null;
   verditap: number | null; // øre
+  /** Omregistreringsavgift som ikke alt er ført som utgift, øre */
+  avgift?: number;
 }
 
 export interface PeriodeOppforing {
@@ -32,13 +35,15 @@ export interface AarRad {
   verditap: number;
   /** true når verditapet inkluderer estimat for aktiv bil */
   verditapEstimat: boolean;
+  /** Omregistreringsavgift for biler kjøpt i året */
+  avgift: number;
   totalt: number;
-  perBil: Record<number, { drift: number; verditap: number }>;
+  perBil: Record<number, { drift: number; verditap: number; avgift: number }>;
 }
 
 export interface KostnadPerAar {
   aar: AarRad[];
-  /** Utgifter som ikke kan plasseres i et år (eierperiode-presisjon på bil uten kjøpsdato) */
+  /** Beløp som ikke kan plasseres i et år fordi bilen mangler kjøpsdato (eierperiode-presisjon og omregistreringsavgift) */
   ufordelt: number;
 }
 
@@ -62,16 +67,16 @@ export function kostnadPerAar(biler: ReadonlyArray<PeriodeBil>, oppforinger: Rea
   const rad = (aar: number): AarRad => {
     let r = rader.get(aar);
     if (!r) {
-      r = { aar, drift: 0, driftAnslatt: 0, verditap: 0, verditapEstimat: false, totalt: 0, perBil: {} };
+      r = { aar, drift: 0, driftAnslatt: 0, verditap: 0, verditapEstimat: false, avgift: 0, totalt: 0, perBil: {} };
       rader.set(aar, r);
     }
     return r;
   };
-  const leggTil = (aar: number, vehicleId: number, felt: "drift" | "verditap", belop: number, anslatt = false) => {
+  const leggTil = (aar: number, vehicleId: number, felt: "drift" | "verditap" | "avgift", belop: number, anslatt = false) => {
     const r = rad(aar);
     r[felt] += belop;
     if (felt === "drift" && anslatt) r.driftAnslatt += belop;
-    const pb = (r.perBil[vehicleId] ??= { drift: 0, verditap: 0 });
+    const pb = (r.perBil[vehicleId] ??= { drift: 0, verditap: 0, avgift: 0 });
     pb[felt] += belop;
   };
 
@@ -94,6 +99,12 @@ export function kostnadPerAar(biler: ReadonlyArray<PeriodeBil>, oppforinger: Rea
   }
 
   for (const b of biler) {
+    if (!b.avgift) continue;
+    if (b.kjopsdato) leggTil(Number(b.kjopsdato.slice(0, 4)), b.id, "avgift", b.avgift);
+    else ufordelt += b.avgift;
+  }
+
+  for (const b of biler) {
     if (b.verditap == null || !b.kjopsdato) continue;
     for (const [aar, andel] of fordelPaaAar(b.kjopsdato, b.salgsdato ?? idag)) {
       leggTil(aar, b.id, "verditap", b.verditap * andel);
@@ -102,7 +113,7 @@ export function kostnadPerAar(biler: ReadonlyArray<PeriodeBil>, oppforinger: Rea
   }
 
   const aar = [...rader.values()]
-    .map((r) => ({ ...r, totalt: r.drift + r.verditap }))
+    .map((r) => ({ ...r, totalt: r.drift + r.verditap + r.avgift }))
     .sort((a, b) => b.aar - a.aar);
   return { aar, ufordelt };
 }

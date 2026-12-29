@@ -29,6 +29,7 @@ function lesBil(f: FormData): EndringBil & { regnr: string; merke: string; model
     drivstofftype: s.tekst(f, "drivstofftype"),
     kjopsdato: s.dato(f, "kjopsdato", "Kjøpsdato"),
     kjopspris: s.belop(f, "kjopspris", "Kjøpspris"),
+    omregistreringsavgift: s.belop(f, "omregistreringsavgift", "Omregistreringsavgift"),
     startKm: s.kmVerdi(f, "start_km", "Km ved kjøp"),
     startKmAnslag: bool("start_km_anslag"),
     salgsdato: solgt ? s.paakrevdDato(f, "salgsdato", "Sluttdato") : null,

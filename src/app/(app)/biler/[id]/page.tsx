@@ -140,6 +140,9 @@ export default async function BilSide({ params, searchParams }: PageProps<"/bile
     feltKilder: bil.feltKilder,
     kjopsdato: bil.kjopsdato ?? "",
     kjopspris: oreTilInput(bil.kjopspris),
+    omregistreringsavgift: oreTilInput(bil.omregistreringsavgift),
+    omregistreringFortSomUtgift: bil.omregistreringFortSomUtgift,
+    muligAvgiftFort: d.entries.some((e) => /omreg/i.test(`${e.notat ?? ""} ${e.verksted ?? ""}`)),
     startKm: bil.startKm != null ? String(bil.startKm) : "",
     selger: bil.selger ?? "",
     status: (vraket || sp.vrak === "1" ? "vraket" : bil.salgsdato ? "solgt" : "aktiv") as "aktiv" | "solgt" | "vraket",
@@ -270,6 +273,9 @@ export default async function BilSide({ params, searchParams }: PageProps<"/bile
             </div>
             <div className="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-3 lg:grid-cols-6">
               <Nokkeltall label="Kjøpspris">{kr(bil.kjopspris)}</Nokkeltall>
+              {bil.omregistreringsavgift != null && (
+                <Nokkeltall label="Omreg.avgift" hint={bil.omregistreringFortSomUtgift ? "Med i driften" : undefined}>{kr(bil.omregistreringsavgift)}</Nokkeltall>
+              )}
               <Nokkeltall label={aktiv ? "Verditap (est.)" : "Verditap"} hint={aktiv && o.verditap == null ? "Legg inn en verdivurdering" : undefined}>
                 <Verdi>{kr(o.verditap)}</Verdi>
               </Nokkeltall>

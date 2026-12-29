@@ -63,6 +63,7 @@ Hver bruker har egne biler og ser bare dem. Det finnes ingen åpen registrering.
 - **Kostnader:** oversikten viser stolper per måned, postene i valgt måned og en tabell med alle poster. Bompenger og parkering har alltid hver sin linje.
 - **Kjørelengde:** egen fane med km per måned og samme måned år for år, regnet ut fra avlesningene. Går det over 45 dager mellom to avlesninger, merkes månedene imellom som anslag. Km-grensen i forsikringen vises både her og på fanen Forsikring.
 - **Kontraktsdata:** selger, kjøper, bruktimport, tilbehør, serviceavtale og tidligere skader.
+- **Omregistreringsavgift:** eget valgfritt felt ved siden av kjøpsprisen. Avgiften teller i totalkostnaden og i kjøpsåret, men ikke i verditapet. Er den også ført som utgift, krysser du av for det, så den telles bare én gang.
 - **Bilparken:** tidslinje over alle eierskap og total kostnad per år, med drift og verditap fordelt jevnt over eierperioden.
 
 ## Månedlig varsel om km-stand

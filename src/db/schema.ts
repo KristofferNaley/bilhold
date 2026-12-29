@@ -134,7 +134,10 @@ export const vehicle = pgTable(
     drivstofftype: text("drivstofftype"),
     // Kjøpsopplysninger kan mangle for eldre biler; beregninger viser da "ikke beregnet"
     kjopsdato: date("kjopsdato", { mode: "string" }),
-    kjopspris: integer("kjopspris"), // øre
+    kjopspris: integer("kjopspris"), // øre, uten omregistreringsavgift
+    omregistreringsavgift: integer("omregistreringsavgift"), // øre
+    // true når avgiften også ligger som oppføring i loggboken, så den ikke telles to ganger
+    omregistreringFortSomUtgift: boolean("omregistrering_fort_som_utgift").notNull().default(false),
     startKm: integer("start_km"),
     startKmAnslag: boolean("start_km_anslag").notNull().default(false),
     // Slutt på eierskapet: salgsdato er sluttdato også ved vraking; salgspris er da vrakpant

@@ -62,6 +62,8 @@ export async function lagreBilModal(_p: SkjemaState, f: FormData): Promise<Skjem
       feltKilder: lesFeltKilder(f),
       kjopsdato: s.dato(f, "kjopsdato", "Kjøpsdato"),
       kjopspris: s.belop(f, "kjopspris", "Kjøpspris"),
+      omregistreringsavgift: s.belop(f, "omregistreringsavgift", "Omregistreringsavgift"),
+      omregistreringFortSomUtgift: f.get("omregistrering_fort") === "1",
       startKm: s.kmVerdi(f, "start_km", "Km ved kjøp"),
       selger: s.tekst(f, "selger"),
       salgsdato,
