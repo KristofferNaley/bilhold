@@ -64,6 +64,7 @@ Hver bruker har egne biler og ser bare dem. Det finnes ingen åpen registrering.
 - **Kjørelengde:** egen fane med km per måned og samme måned år for år, regnet ut fra avlesningene. Går det over 45 dager mellom to avlesninger, merkes månedene imellom som anslag. Km-grensen i forsikringen vises både her og på fanen Forsikring.
 - **Kontraktsdata:** selger, kjøper, bruktimport, tilbehør, serviceavtale og tidligere skader.
 - **Omregistreringsavgift:** eget valgfritt felt ved siden av kjøpsprisen. Avgiften teller i totalkostnaden og i kjøpsåret, men ikke i verditapet. Er den også ført som utgift, krysser du av for det, så den telles bare én gang.
+- **Historikk som PDF:** Eksporter historikk på bilsiden gir en PDF med bilinfo, hendelser og de valgte vedleggene bakerst. Kvitteringer for service, EU-kontroll og reparasjoner er huket av fra start, dekk og tilbehør er det ikke. Beløpskolonnen kan skjules, men notater og vedlegg kan fortsatt vise beløp.
 - **Bilparken:** tidslinje over alle eierskap og total kostnad per år, med drift og verditap fordelt jevnt over eierperioden.
 
 ## Månedlig varsel om km-stand
