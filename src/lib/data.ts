@@ -7,7 +7,7 @@ import { kanSkrive } from "./roller";
 import { bilokonomi, kostnadIAar, type Bilokonomi } from "./calc";
 import { forfallForBil, type PaaminnelseMedForfall } from "./reminders";
 import { iDag } from "./dato";
-import { kmPerAar, kmPerAarHele, type KmEstimat } from "./calc/kmPerAar";
+import { kmPerAar, kmPerAarHele, type Avlesning, type KmEstimat } from "./calc/kmPerAar";
 import { kostnadPerAar } from "./calc/perAar";
 
 type Reminder = typeof reminder.$inferSelect;
@@ -20,6 +20,8 @@ export interface BilOversikt {
   /** Aktiv bil: siste 12 mnd hvis mulig. Solgt bil: snitt over eierperioden. */
   kmEstimat: KmEstimat | null;
   kmEstimatHele: KmEstimat | null;
+  /** Avlesningene med km ved kjøp og salg, uten anslåtte tall */
+  kmPunkter: Avlesning[];
 }
 
 function grupper<T extends { vehicleId: number }>(rader: T[]): Map<number, T[]> {
@@ -54,6 +56,7 @@ function oversikt(
     kostnadIAar: kostnadIAar(d.entries, Number(idag.slice(0, 4))),
     kmEstimat: bil.salgsdato ? kmEstimatHele : kmPerAar(avl),
     kmEstimatHele,
+    kmPunkter: avl,
   };
 }
 

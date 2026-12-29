@@ -35,7 +35,7 @@ describe("regelForsikringsgrense", () => {
     const p = regelForsikringsgrense({ ...base, avlesninger: avl, grense: 20_000 })!;
     expect(p).not.toBeNull();
     expect(flat(p.tekst)).toContain("19 184 av 20 000 km siste 12 mnd");
-    expect(p.knapp.href).toBe("/biler/1?rediger=forsikring");
+    expect(p.knapp.href).toBe("/biler/1?fane=forsikring");
   });
   it("er oransje når grensen nås før fornyelse, ellers blå", () => {
     // Treg vinter, rask resten: 96 % siste 12 mnd, men mesteparten kjørt i inneværende forsikringsår
@@ -150,11 +150,10 @@ describe("regelFrister", () => {
 });
 
 describe("regelKmAvlesning", () => {
-  it("60 dager er greit, 61 er for gammelt", () => {
-    expect(regelKmAvlesning({ vehicleId: 1, sisteAvlesning: "2026-10-21", idag: IDAG })).toBeNull(); // 60 dager
-    expect(regelKmAvlesning({ vehicleId: 1, sisteAvlesning: "2026-10-20", idag: IDAG })).not.toBeNull(); // 61 dager
+  it("sier bare fra når bilen aldri har fått en avlesning", () => {
+    expect(regelKmAvlesning({ vehicleId: 1, antall: 0 })).not.toBeNull();
+    expect(regelKmAvlesning({ vehicleId: 1, antall: 1 })).toBeNull();
   });
-  it("ingen avlesninger gir punkt", () => expect(regelKmAvlesning({ vehicleId: 1, sisteAvlesning: null, idag: IDAG })).not.toBeNull());
 });
 
 describe("byggHandlingsliste", () => {

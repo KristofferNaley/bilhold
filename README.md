@@ -60,6 +60,7 @@ Hver bruker har egne biler og ser bare dem. Det finnes ingen åpen registrering.
 - **Forsikringsavtaler:** hver avtale har selskap, periode og km ved start og slutt. En ny avtale kan legges inn før den starter, og avslutter den løpende dagen før. Kjørte km regnes bare mot avtalen som gjelder. Mangler km ved byttet, leses den av avlesningene rundt datoen og merkes «ca.».
 - **Forsikring som kostnad:** en avtale med premie og betalingsfrekvens føres som fast kostnad fra den starter til den slutter. Trekk du alt har ført selv, hoppes over. Trafikkforsikringsavgiften legges inn på avtalen per måned, kvartal eller år, slik selskapet oppgir den, og føres sammen med premien som ett beløp. Kommer den i tillegg til premien, legges den til hvert trekk.
 - **Kostnader:** oversikten viser stolper per måned, postene i valgt måned og en tabell med alle poster. Bompenger og parkering har alltid hver sin linje.
+- **Kjørelengde:** egen fane med km per måned og samme måned år for år, regnet ut fra avlesningene. Går det over 45 dager mellom to avlesninger, merkes månedene imellom som anslag. Km-grensen i forsikringen vises både her og på fanen Forsikring.
 - **Kontraktsdata:** selger, kjøper, bruktimport, tilbehør, serviceavtale og tidligere skader.
 - **Bilparken:** tidslinje over alle eierskap og total kostnad per år, med drift og verditap fordelt jevnt over eierperioden.
 

@@ -5,7 +5,7 @@
  * Alvor: «na» (oransje, handling nå), «bor» (blå, bør gjøres), «info» (grå).
  * Hvert punkt har én knapp som går rett til riktig sted.
  */
-import { dagerMellom, leggTilMnd, sisteDagForrigeMaaned } from "./dato";
+import { leggTilMnd, sisteDagForrigeMaaned } from "./dato";
 import { grenseAndel, kmSiste12Mnd, prognoseGrense } from "./calc/forsikring";
 import type { Avlesning } from "./calc/kmPerAar";
 import { KATEGORI_NAVN, datoKort, fmtKm, paaminnelseNavn } from "./format";
@@ -23,7 +23,6 @@ export interface Punkt {
 }
 
 export const FORSIKRING_VARSEL_ANDEL = 0.9;
-export const KM_AVLESNING_MAKS_DAGER = 60;
 export const VERDIVURDERING_MAKS_MND = 12;
 export const STANDARD_FRIST_DAGER = 30;
 
@@ -56,7 +55,7 @@ export function regelForsikringsgrense(i: {
     alvor: over ? "na" : "bor",
     tittel: andel >= 1 ? "Over km-grensen i forsikringen" : "Nær km-grensen i forsikringen",
     tekst: `${fmtKm(k12.km)} av ${fmtKm(i.grense)} km ${fraStart ? "i avtaleperioden" : "siste 12 mnd"}.${ekstra}`,
-    knapp: { tekst: "Åpne forsikring", href: bilHref(i.vehicleId, "?rediger=forsikring") },
+    knapp: { tekst: "Åpne forsikring", href: bilHref(i.vehicleId, "?fane=forsikring") },
   };
 }
 
@@ -138,13 +137,10 @@ export function regelFrister(i: {
   return res;
 }
 
-/** 5. Siste km-avlesning er eldre enn 60 dager (eller finnes ikke). */
-export function regelKmAvlesning(i: { vehicleId: number; sisteAvlesning: string | null; idag: string }): Punkt | null {
-  const knapp = { tekst: "Registrer km", href: bilHref(i.vehicleId, "?fane=km") };
-  if (!i.sisteAvlesning) return { id: `km-${i.vehicleId}`, vehicleId: i.vehicleId, alvor: "bor", tittel: "Ingen km-avlesninger", tekst: "Registrer km-stand for å få nøkkeltall.", knapp };
-  const dager = dagerMellom(i.sisteAvlesning, i.idag);
-  if (dager <= KM_AVLESNING_MAKS_DAGER) return null;
-  return { id: `km-${i.vehicleId}`, vehicleId: i.vehicleId, alvor: "bor", tittel: "Km-avlesningen er gammel", tekst: `Siste er fra ${datoKort(i.sisteAvlesning)} (${dager} dager siden).`, knapp };
+/** 5. Bilen har aldri fått en km-avlesning. At den siste er gammel, eller at måneder mangler, sies det ikke fra om her. */
+export function regelKmAvlesning(i: { vehicleId: number; antall: number }): Punkt | null {
+  if (i.antall > 0) return null;
+  return { id: `km-${i.vehicleId}`, vehicleId: i.vehicleId, alvor: "bor", tittel: "Ingen km-avlesninger", tekst: "Registrer km-stand for å få nøkkeltall.", knapp: { tekst: "Registrer km", href: bilHref(i.vehicleId, "?fane=km") } };
 }
 
 const RANG: Record<Alvor, number> = { na: 0, bor: 1, info: 2 };
@@ -165,13 +161,12 @@ export interface HandlingsBil {
 
 /** Alle regler for én aktiv bil. */
 export function byggHandlingsliste(b: HandlingsBil, opt: { idag: string; fristDager: number }): Punkt[] {
-  const siste = b.avlesninger.reduce<string | null>((m, a) => (!m || a.dato > m ? a.dato : m), null);
   const p: (Punkt | null)[] = [
     regelForsikringsgrense({ vehicleId: b.vehicleId, avlesninger: b.avlesninger, grense: b.forsikringKmGrense, fornyelse: b.forsikringFornyelse, idag: opt.idag, startKm: b.forsikringStartKm, fra: b.forsikringFra, til: b.forsikringTil }),
     regelVerdivurdering({ vehicleId: b.vehicleId, sisteVurdering: b.sisteVurdering, idag: opt.idag }),
     regelImport({ vehicleId: b.vehicleId, dekkerTil: b.importDekkerTil, idag: opt.idag }),
     ...regelFrister({ vehicleId: b.vehicleId, forfall: b.forfall, fristDager: opt.fristDager, idag: opt.idag }),
-    regelKmAvlesning({ vehicleId: b.vehicleId, sisteAvlesning: siste, idag: opt.idag }),
+    regelKmAvlesning({ vehicleId: b.vehicleId, antall: b.avlesninger.length }),
   ];
   return sorterPunkter(p.filter((x): x is Punkt => x !== null));
 }

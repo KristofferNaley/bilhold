@@ -13,7 +13,7 @@ export function Kjorelengde({ estimat, hele, aktiv }: { estimat: KmEstimat | nul
       <section className="card space-y-1">
         <h2 className="h2">Kjørelengde</h2>
         <p className="text-sm muted">
-          For lite data til et estimat. Registrer km-stand (nederst på siden) eller legg km på oppføringene. Det trengs avlesninger som
+          For lite data til et estimat. Registrer km-stand under Kjørelengde, eller legg km på oppføringene. Det trengs avlesninger som
           spenner over minst 30 dager.
         </p>
       </section>
