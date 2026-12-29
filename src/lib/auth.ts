@@ -7,7 +7,7 @@ import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { appUser, type AppUser } from "@/db/schema";
 import { loggHendelse } from "./logg";
-import { SESSION_COOKIE, SESSION_VARIGHET_SEK, lagSessionToken, lesSession } from "./session";
+import { SESSION_COOKIE, lagSessionToken, lesSession, sessionCookie } from "./session";
 
 export const MIN_PASSORD = 10;
 
@@ -99,13 +99,7 @@ async function erHttps(): Promise<boolean> {
 
 export async function startSession(u: AppUser): Promise<void> {
   const c = await cookies();
-  c.set(SESSION_COOKIE, await lagSessionToken(u.id, u.sessionVersjon), {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: await erHttps(),
-    path: "/",
-    maxAge: SESSION_VARIGHET_SEK,
-  });
+  c.set(SESSION_COOKIE, await lagSessionToken(u.id, u.sessionVersjon), sessionCookie(await erHttps()));
   await db.update(appUser).set({ sistInnlogget: new Date() }).where(eq(appUser.id, u.id));
 }
 

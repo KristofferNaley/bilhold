@@ -2,7 +2,11 @@
 import { SignJWT, jwtVerify } from "jose";
 
 export const SESSION_COOKIE = "bilhold_session";
-export const SESSION_VARIGHET_SEK = 60 * 60 * 24 * 30; // 30 dager
+/** 90 dager uten bruk. Fornyes når appen brukes (se proxy.ts), så det månedlige varselet ikke krever ny innlogging. */
+export const SESSION_VARIGHET_SEK = 60 * 60 * 24 * 90;
+const FORNY_ETTER_SEK = 60 * 60 * 24;
+
+export const sessionCookie = (secure: boolean) => ({ httpOnly: true, sameSite: "lax" as const, secure, path: "/", maxAge: SESSION_VARIGHET_SEK });
 
 function nokkel(): Uint8Array {
   const s = process.env.APP_SECRET?.trim() || process.env.SESSION_SECRET || "";
@@ -20,19 +24,23 @@ export async function lagSessionToken(userId: number, versjon: number): Promise<
 }
 
 /** Gyldig signatur og ikke utløpt. Om brukeren fortsatt er aktiv sjekkes server-side mot databasen. */
-export async function lesSession(token: string | undefined): Promise<{ userId: number; versjon: number } | null> {
+export async function lesSession(token: string | undefined): Promise<{ userId: number; versjon: number; utstedt: number } | null> {
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, nokkel(), { algorithms: ["HS256"] });
     const userId = Number(payload.sub);
     const versjon = Number(payload.v);
     if (!Number.isInteger(userId) || userId <= 0 || !Number.isInteger(versjon)) return null;
-    return { userId, versjon };
+    return { userId, versjon, utstedt: payload.iat ?? 0 };
   } catch {
     return null;
   }
 }
 
-export async function erGyldigToken(token: string | undefined): Promise<boolean> {
-  return (await lesSession(token)) != null;
+/**
+ * Nytt token når det gamle er over ett døgn, ellers null. Versjonen beholdes,
+ * så en sesjon som er ugyldig etter passordbytte eller deaktivering fortsatt blir avvist.
+ */
+export async function fornyetToken(s: { userId: number; versjon: number; utstedt: number }, naaSek = Date.now() / 1000): Promise<string | null> {
+  return naaSek - s.utstedt > FORNY_ETTER_SEK ? lagSessionToken(s.userId, s.versjon) : null;
 }

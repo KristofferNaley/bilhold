@@ -43,6 +43,7 @@ Hver bruker har egne biler og ser bare dem. Det finnes ingen åpen registrering.
 
 - **Administrator:** opprettes i førstegangsoppsettet. Navn, e-post og passord endres under **Min konto** (klikk på navnet ditt).
 - **Ny bruker:** gå til **Admin → Brukere → Lag invitasjonslenke** (bare administrator) og send lenken. Den er gyldig i 7 dager og kan brukes én gang. Mottakeren velger selv navn, e-post og passord på minst 10 tegn.
+- **Innlogging:** varer i 90 dager og fornyes hver gang appen brukes. Bytter du passord, logges alle andre enheter ut.
 - **Deaktivering:** brukeren logges ut med en gang og mister Claude-tilkoblingene sine. Bilene ligger igjen og kan aktiveres igjen.
 - **Glemt passord:**
   ```bash

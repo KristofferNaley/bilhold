@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { SESSION_COOKIE, erGyldigToken } from "./lib/session";
+import { SESSION_COOKIE, fornyetToken, lesSession, sessionCookie } from "./lib/session";
 
 /**
  * 1. Bak Cloudflare: send vanlig HTTP videre til HTTPS (passord og cookie skal aldri gå ukryptert).
@@ -30,7 +30,14 @@ export async function proxy(req: NextRequest) {
   ) {
     return NextResponse.next();
   }
-  if (await erGyldigToken(req.cookies.get(SESSION_COOKIE)?.value)) return NextResponse.next();
+  const session = await lesSession(req.cookies.get(SESSION_COOKIE)?.value);
+  if (session) {
+    const res = NextResponse.next();
+    // Bare ved sidevisning: en server action kan være utlogging, og da skal cookien bli borte
+    const nytt = req.method === "GET" && !sti.startsWith("/api/") ? await fornyetToken(session) : null;
+    if (nytt) res.cookies.set(SESSION_COOKIE, nytt, sessionCookie(proto === "https"));
+    return res;
+  }
 
   if (req.nextUrl.pathname.startsWith("/api/")) {
     return NextResponse.json({ feil: "Ikke innlogget" }, { status: 401 });
