@@ -3,7 +3,7 @@ import { KategoriIkon } from "@/components/Ikon";
 import { MaanedOversikt, kategoriListe } from "./MaanedOversikt";
 import { KategoriMerke } from "@/components/ui";
 import { KATEGORI_GRUPPE, type Kategori } from "@/lib/kategorier";
-import { KATEGORI_NAVN, MND_LANG, datoMedPresisjon, km, kr } from "@/lib/format";
+import { KATEGORI_NAVN, MND_LANG, datoMedPresisjon, km, kr, oppforingNavn } from "@/lib/format";
 import { aarMedData, lesPeriode, maanedsRader, periodeNokkel, type KostnadRad } from "@/lib/kostnader";
 import type { Entry } from "@/db/schema";
 
@@ -16,7 +16,7 @@ const maanedNavn = (m: string) => `${MND_LANG[Number(m.slice(5, 7)) - 1]} ${m.sl
 const STED = { hjemme: "hjemme", jobb: "jobb", offentlig: "offentlig" } as const;
 const enhet = (k: Kategori, n: number) => (k === "bompenger" ? (n === 1 ? "passering" : "passeringer") : n === 1 ? "oppføring" : "oppføringer");
 
-const tilRad = (e: Entry): KostnadRad => ({ id: e.id, vehicleId: e.vehicleId, kategori: e.kategori, dato: e.dato, datoPresisjon: e.datoPresisjon, belop: e.belop, verksted: e.verksted, notat: e.notat, kilde: e.kilde });
+const tilRad = (e: Entry): KostnadRad => ({ id: e.id, vehicleId: e.vehicleId, kategori: e.kategori, dato: e.dato, datoPresisjon: e.datoPresisjon, belop: e.belop, verksted: e.verksted, notat: e.notat, kilde: e.kilde, reparasjonstype: e.reparasjonstype });
 
 function Hendelsesrad({ e, vedlegg }: { e: Entry; vedlegg: number }) {
   return (
@@ -25,7 +25,7 @@ function Hendelsesrad({ e, vedlegg }: { e: Entry; vedlegg: number }) {
         <span className="mt-0.5 text-dempet"><KategoriIkon kategori={e.kategori} /></span>
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline justify-between gap-2">
-            <span className="truncate font-medium">{KATEGORI_NAVN[e.kategori]}</span>
+            <span className="truncate font-medium">{e.reparasjonstype ? oppforingNavn(e) : KATEGORI_NAVN[e.kategori]}</span>
             <span className="font-semibold whitespace-nowrap tabular-nums">{kr(e.belop)}</span>
           </div>
           <div className="text-sm text-dempet">

@@ -10,7 +10,7 @@ import { db } from "@/db";
 import { attachment, entry, odometerReading, reminder, slettetOppforing, valuation, vehicle, vehicleMember, type Entry, type Kategori, type Vehicle } from "@/db/schema";
 import { synkEtterSletting } from "./dokumenter";
 import { krevBil, krevOppforing, type Nivaa } from "./tilgang";
-import { BILFARGER, KATEGORIER, type Avslutning, type DatoPresisjon, type Ladested } from "./kategorier";
+import { BILFARGER, KATEGORIER, type Avslutning, type DatoPresisjon, type Ladested, type Reparasjonstype } from "./kategorier";
 import { oppdaterOppforing as oppdaterOppforingDb } from "@/db/queries";
 import { opprettOppforing, synkKmFraOppforing } from "@/db/queries";
 import { Valideringsfeil } from "./skjema";
@@ -82,6 +82,12 @@ export interface NyOppforing {
   markerUtfort?: number[] | "auto";
   /** Bare for kategori «lading» */
   lading?: { kwh: number; orePerKwh: number; sted: Ladested };
+  /** Bare for kategori «reparasjon» */
+  reparasjonstype?: Reparasjonstype | null;
+}
+
+export function sjekkReparasjonstype(kategori: Kategori, type: Reparasjonstype | null | undefined) {
+  if (type && kategori !== "reparasjon") throw new Valideringsfeil("Reparasjonstype gjelder bare kategorien «reparasjon».");
 }
 
 /**
@@ -116,6 +122,7 @@ export async function registrerOppforing(d: NyOppforing): Promise<{ entry: Entry
   if (d.belop < 0) throw new Valideringsfeil("Beløp kan ikke være negativt.");
   sjekkKmMotBil(d.km, bil);
   if (d.lading && d.kategori !== "lading") throw new Valideringsfeil("kWh, pris per kWh og sted gjelder bare kategorien «lading».");
+  sjekkReparasjonstype(d.kategori, d.reparasjonstype);
   const e = await opprettOppforing(db, {
     vehicleId: bil.id,
     dato,
@@ -129,6 +136,7 @@ export async function registrerOppforing(d: NyOppforing): Promise<{ entry: Entry
     kwh: d.lading?.kwh ?? null,
     orePerKwh: d.lading?.orePerKwh ?? null,
     ladested: d.lading?.sted ?? null,
+    reparasjonstype: d.reparasjonstype ?? null,
   });
   // Påminnelser markeres bare ut fra eksakte datoer
   const utfort = presisjon === "dag" ? await markerPaaminnelserUtfort(bil.id, d.kategori, d.markerUtfort, dato, d.km) : [];
@@ -348,6 +356,7 @@ export interface EndringOppforing {
   verksted?: string | null;
   notat?: string | null;
   kilde?: string | null;
+  reparasjonstype?: Reparasjonstype | null;
 }
 
 /** Endrer en oppføring (felter som utelates beholdes). Km-avlesningen synkes. */
@@ -358,7 +367,12 @@ export async function endreOppforing(userId: number, entryId: number, e: Endring
   if (e.belop != null && e.belop < 0) throw new Valideringsfeil("Beløp kan ikke være negativt.");
   if (e.km !== undefined) sjekkKmMotBil(e.km, bil);
   const data: Partial<typeof entry.$inferInsert> = { dato, datoPresisjon: presisjon };
+  const kategori = e.kategori ?? gammel.kategori;
+  sjekkReparasjonstype(kategori, e.reparasjonstype);
   if (e.kategori) data.kategori = e.kategori;
+  // Typen følger ikke med når oppføringen får en annen kategori
+  if (kategori !== "reparasjon") data.reparasjonstype = null;
+  else if (e.reparasjonstype !== undefined) data.reparasjonstype = e.reparasjonstype;
   if (e.belop != null) data.belop = e.belop;
   if (e.km !== undefined) data.km = e.km;
   if (e.verksted !== undefined) data.verksted = e.verksted?.trim() || null;
@@ -424,6 +438,7 @@ export async function gjenopprettOppforing(userId: number, slettetId: number) {
         kwh: d.kwh ?? null,
         orePerKwh: d.orePerKwh ?? null,
         ladested: d.ladested ?? null,
+        reparasjonstype: d.reparasjonstype ?? null,
         gjentakendePostId: d.gjentakendePostId ?? null,
         gjentakendePeriode: d.gjentakendePeriode ?? null,
         opprettet: new Date(d.opprettet),

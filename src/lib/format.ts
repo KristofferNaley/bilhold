@@ -1,5 +1,5 @@
 /** Norske visningsformater. Beløp inn er alltid øre. */
-import type { DatoPresisjon, Dokumenttype, Kategori } from "./kategorier";
+import { REPARASJONSTYPE_NAVN, type DatoPresisjon, type Dokumenttype, type Kategori, type Reparasjonstype } from "./kategorier";
 
 const heltall = new Intl.NumberFormat("nb-NO", { maximumFractionDigits: 0 });
 const toDesimaler = new Intl.NumberFormat("nb-NO", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -123,6 +123,10 @@ export const KATEGORI_NAVN: Record<Kategori, string> = {
   tilbehor: "Tilbehør",
   annet: "Annet",
 };
+
+/** Navnet på en oppføring i lister: «Bremser» når reparasjonen har type, ellers kategorien. */
+export const oppforingNavn = (e: { kategori: Kategori; reparasjonstype?: Reparasjonstype | null }) =>
+  e.kategori === "reparasjon" && e.reparasjonstype && e.reparasjonstype !== "annet" ? REPARASJONSTYPE_NAVN[e.reparasjonstype] : KATEGORI_KORT[e.kategori];
 
 export const DOKUMENTTYPE_NAVN: Record<Dokumenttype, string> = {
   kjopekontrakt: "Kjøpekontrakt",

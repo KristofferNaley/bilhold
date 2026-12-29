@@ -46,6 +46,7 @@ export default async function RedigerOppforing({ params }: PageProps<"/oppforing
           notat: e.notat ?? "",
           dato_presisjon: e.datoPresisjon,
           kilde: e.kilde ?? "",
+          reparasjonstype: e.reparasjonstype,
         }}
       />
       {vedlegg.length > 0 && (

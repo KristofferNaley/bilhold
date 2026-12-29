@@ -2,8 +2,8 @@ import Link from "next/link";
 import { Ikon } from "./Ikon";
 import { IKKE_BEREGNET } from "@/lib/format";
 import type { Status } from "@/lib/reminders";
-import type { Kategori } from "@/lib/kategorier";
-import { KATEGORI_KORT } from "@/lib/format";
+import type { Kategori, Reparasjonstype } from "@/lib/kategorier";
+import { oppforingNavn } from "@/lib/format";
 
 /** Viser en verdi, eller "ikke beregnet" i dempet kursiv når den er null. */
 export function Verdi({ children, tom }: { children: string; tom?: boolean }) {
@@ -90,8 +90,8 @@ export function Feilmelding({ children }: { children: React.ReactNode }) {
 }
 
 /** Liten fargeetikett for kategori. Bompenger (gul) og parkering (blågrønn) har hver sin farge. */
-export function KategoriMerke({ kategori }: { kategori: Kategori }) {
-  return <span className={`inline-block kat kat-${kategori} rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap`}>{KATEGORI_KORT[kategori]}</span>;
+export function KategoriMerke({ kategori, reparasjonstype }: { kategori: Kategori; reparasjonstype?: Reparasjonstype | null }) {
+  return <span className={`inline-block kat kat-${kategori} rounded-md px-2 py-0.5 text-xs font-medium whitespace-nowrap`}>{oppforingNavn({ kategori, reparasjonstype })}</span>;
 }
 
 /** Nøkkeltallkort (stort tall, liten label, hint). `advarsel` gir oransje kant og hint. */

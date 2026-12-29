@@ -15,6 +15,7 @@ export function FilterVelger({ bil, biler, periode, perioder }: { bil: string; b
     const ny = new URLSearchParams(sp.toString());
     ny.set(nokkel, verdi);
     ny.delete("kategori");
+    ny.delete("type");
     router.replace(`${sti}?${ny.toString()}`, { scroll: false });
   };
   const klasse = "rounded-lg border border-kant-sterk bg-flate px-2.5 py-2 text-sm text-tekst min-h-10";

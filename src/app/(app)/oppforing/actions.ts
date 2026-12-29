@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { DATO_PRESISJONER, KATEGORIER, type DatoPresisjon, type Kategori } from "@/db/schema";
+import { REPARASJONSTYPER, type Reparasjonstype } from "@/lib/kategorier";
 import { krevBruker } from "@/lib/auth";
 import { endreOppforing, gjenopprettOppforing, registrerOppforing, slettOppforingMyk } from "@/lib/tjenester";
 import * as s from "@/lib/skjema";
@@ -21,6 +22,8 @@ export async function lagreOppforing(_prev: SkjemaState, f: FormData): Promise<S
     const p = s.tekst(f, "dato_presisjon") ?? "dag";
     if (!(DATO_PRESISJONER as readonly string[]).includes(p)) throw new s.Valideringsfeil("Ugyldig datopresisjon.");
     const presisjon = p as DatoPresisjon;
+    const type = kategori === "reparasjon" ? s.tekst(f, "reparasjonstype") : null;
+    if (type && !(REPARASJONSTYPER as readonly string[]).includes(type)) throw new s.Valideringsfeil("Ugyldig reparasjonstype.");
     const data = {
       dato: presisjon === "eierperiode" ? (s.dato(f, "dato", "Dato") ?? "") : s.paakrevdDato(f, "dato", "Dato"),
       datoPresisjon: presisjon,
@@ -30,6 +33,7 @@ export async function lagreOppforing(_prev: SkjemaState, f: FormData): Promise<S
       verksted: s.tekst(f, "verksted"),
       notat: s.tekst(f, "notat"),
       kilde: s.tekst(f, "kilde"),
+      reparasjonstype: type as Reparasjonstype | null,
     };
     const utfort = f.getAll("utfort").map((v) => s.id(String(v))).filter((x): x is number => x != null);
     if (entryId) {

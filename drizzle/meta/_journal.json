@@ -183,6 +183,13 @@
       "when": 1798585311849,
       "tag": "0025_omregistreringsavgift",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798586374669,
+      "tag": "0026_reparasjonstype",
+      "breakpoints": true
     }
   ]
 }

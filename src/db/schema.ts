@@ -24,12 +24,13 @@ import { sql } from "drizzle-orm";
  * - Tabellene er flate, slik at CSV-eksport per tabell blir enkel senere.
  */
 
-import { KATEGORIER, LADESTEDER, BETALINGSFREKVENSER, BILFARGER, DATO_PRESISJONER, DOKUMENTTYPER, AVSLUTNINGER, type Kategori, type Ladested, type DatoPresisjon, type Dokumenttype, type Avslutning } from "../lib/kategorier";
+import { KATEGORIER, LADESTEDER, REPARASJONSTYPER, BETALINGSFREKVENSER, BILFARGER, DATO_PRESISJONER, DOKUMENTTYPER, AVSLUTNINGER, type Kategori, type Ladested, type DatoPresisjon, type Dokumenttype, type Avslutning } from "../lib/kategorier";
 export { KATEGORIER, LADESTEDER, BETALINGSFREKVENSER, BILFARGER, DATO_PRESISJONER, DOKUMENTTYPER, AVSLUTNINGER, type Kategori, type DatoPresisjon, type Dokumenttype, type Avslutning };
 
 export const kategoriEnum = pgEnum("kategori", KATEGORIER);
 export const betalingsfrekvensEnum = pgEnum("betalingsfrekvens", BETALINGSFREKVENSER);
 export const ladestedEnum = pgEnum("ladested", LADESTEDER);
+export const reparasjonstypeEnum = pgEnum("reparasjonstype", REPARASJONSTYPER);
 export const kostnadstypeEnum = pgEnum("kostnadstype", ["hendelse", "lopende"]);
 export const forbrukEnhetEnum = pgEnum("forbruk_enhet", ["kwh_per_100km", "l_per_mil"]);
 export const odometerKildeEnum = pgEnum("odometer_kilde", ["manuell", "oppforing", "dokument"]);
@@ -261,6 +262,8 @@ export const entry = pgTable(
     kwh: numeric("kwh", { precision: 9, scale: 2, mode: "number" }),
     orePerKwh: numeric("ore_per_kwh", { precision: 8, scale: 2, mode: "number" }),
     ladested: ladestedEnum("ladested"),
+    // Bare for kategori «reparasjon». Null når typen ikke er valgt.
+    reparasjonstype: reparasjonstypeEnum("reparasjonstype"),
     // Satt når oppføringen er generert av en gjentakende post. (post, periodestart) er unik, så jobben er idempotent.
     gjentakendePostId: integer("gjentakende_post_id").references(() => gjentakendePost.id, { onDelete: "set null" }),
     gjentakendePeriode: date("gjentakende_periode", { mode: "string" }),

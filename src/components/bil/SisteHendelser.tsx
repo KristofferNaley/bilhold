@@ -26,7 +26,7 @@ export function SisteHendelser({ entries, vedleggPerEntry, alleHref }: { entries
                 <Link href={`/oppforing/${e.id}/rediger`} className="-mx-2 grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 rounded-lg px-2 py-3 hover:bg-kant/40 sm:grid-cols-[7.5rem_7rem_1fr_auto]">
                   <span className="text-sm text-dempet sm:text-tekst">{datoMedPresisjon(e.dato, e.datoPresisjon)}</span>
                   <span className="order-3 sm:order-none">
-                    <KategoriMerke kategori={e.kategori} />
+                    <KategoriMerke kategori={e.kategori} reparasjonstype={e.reparasjonstype} />
                   </span>
                   <span className="order-4 col-span-2 min-w-0 truncate text-sm sm:order-none sm:col-span-1">
                     {[e.notat, e.verksted].filter(Boolean).join(" · ") || "–"}

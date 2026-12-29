@@ -25,7 +25,7 @@ import * as t from "@/lib/tjenester";
 import * as okonomi from "@/lib/okonomi-tjenester";
 import { hentForside } from "@/lib/data-forside";
 import { appUser } from "@/db/schema";
-import { BETALINGSFREKVENSER, LADESTEDER } from "@/lib/kategorier";
+import { BETALINGSFREKVENSER, LADESTEDER, REPARASJONSTYPER } from "@/lib/kategorier";
 
 const kr = (ore: number | null | undefined) => (ore == null ? null : Math.round(ore) / 100);
 const tilOre = (k: number) => Math.round(k * 100);
@@ -67,6 +67,10 @@ const KATEGORI_ZOD = z.enum(KATEGORIER, {
   error: (iss) => (typeof iss.input === "string" ? GAMLE_KATEGORIER[iss.input] : undefined),
 });
 
+const reparasjonstype = z
+  .enum(REPARASJONSTYPER)
+  .describe("Hva reparasjonen gjaldt. Bare for category «reparasjon»: bremser, batteri_12v, elektronikk (sensorer, radar, skjerm), karosseri (lakk, bulk, rute) eller annet. Utelat når det ikke går fram.");
+
 const LES = { readOnlyHint: true, openWorldHint: false } as const;
 const SKRIV = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const;
 const ENDRE = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false } as const;
@@ -81,6 +85,7 @@ export const INSTRUKSJONER = `Bilhold er brukerens loggbok og økonomioversikt f
 - Regnr: sjekk mot svv_lookup. add_car stopper hvis SVV oppgir et annet merke/modell enn oppgitt.
 - Salg: sell_car. Vraking: scrap_car (vrakpant som pris). get_car varsler hvis SVV melder vraket på en aktiv bil.
 - Bompenger og parkering er to ulike kategorier (category: "bompenger" / "parkering"). Velg riktig; slå dem aldri sammen.
+- Reparasjoner kan ha en type (repair_type: bremser, batteri_12v, elektronikk, karosseri, annet). Sett den når kvitteringen viser hva som ble gjort.
 - Forsikring: bytte av selskap registreres med upsert_insurance, så den gamle avtalen blir stående i historikken. Avtalen føres selv som fast kostnad, med premie og trafikkforsikringsavgift samlet i ett beløp.
 - Andre faste kostnader (garasjeleie, abonnement): upsert_recurring. Lading av elbil: add_charging (kWh, kr/kWh, sted). Bil du vurderer: add_candidate. «Hva må jeg gjøre?»: get_attention_list.
 - Sletting (delete_entry) krever confirm: true og kan angres med restore_entry i 30 dager. Spør brukeren før sletting.
@@ -99,6 +104,7 @@ function oppforingUt(e: Entry) {
     notat: e.notat,
     kilde: e.kilde,
     ...(e.kategori === "lading" ? { kwh: e.kwh, kr_per_kwh: e.orePerKwh == null ? null : Math.round(e.orePerKwh * 100) / 10000, ladested: e.ladested } : {}),
+    ...(e.kategori === "reparasjon" ? { reparasjonstype: e.reparasjonstype } : {}),
     ...(e.gjentakendePostId != null ? { recurring_id: e.gjentakendePostId } : {}),
   };
 }
@@ -408,21 +414,23 @@ export function lagMcpServer(baseUrl: string, userId: number): McpServer {
     "list_entries",
     {
       title: "Søk i loggboken",
-      description: "Oppføringer i loggboken for én bil, nyeste først. Kan filtreres på kategori og datoperiode. Lading har i tillegg kwh, kr_per_kwh og ladested.",
+      description: "Oppføringer i loggboken for én bil, nyeste først. Kan filtreres på kategori og datoperiode. Lading har i tillegg kwh, kr_per_kwh og ladested, og reparasjoner har reparasjonstype.",
       inputSchema: {
         car_id: bilId,
         category: KATEGORI_ZOD.optional().describe("Bare denne kategorien"),
+        repair_type: reparasjonstype.optional().describe("Bare reparasjoner av denne typen"),
         from: z.string().regex(ISO).optional().describe("Fra og med dato"),
         to: z.string().regex(ISO).optional().describe("Til og med dato"),
         limit: z.number().int().min(1).max(500).default(100),
       },
       annotations: LES,
     },
-    ({ car_id, category, from, to, limit }) =>
+    ({ car_id, category, repair_type, from, to, limit }) =>
       kjor(async () => {
         const bil = await t.velgBil(userId, car_id, "les");
         const filter = [eq(entry.vehicleId, bil.id)];
         if (category) filter.push(eq(entry.kategori, category));
+        if (repair_type) filter.push(eq(entry.kategori, "reparasjon"), eq(entry.reparasjonstype, repair_type));
         if (from) filter.push(gte(entry.dato, from));
         if (to) filter.push(lte(entry.dato, to));
         const rader = await db.select().from(entry).where(and(...filter)).orderBy(desc(entry.dato), desc(entry.id)).limit(limit);
@@ -586,6 +594,7 @@ export function lagMcpServer(baseUrl: string, userId: number): McpServer {
         date: datoEllerDel.optional().describe("Dato (ÅÅÅÅ-MM-DD, ÅÅÅÅ-MM eller ÅÅÅÅ). Utelat for i dag, eller for date_precision=eierperiode."),
         date_precision: presisjon.default("dag"),
         category: KATEGORI_ZOD,
+        repair_type: reparasjonstype.optional(),
         amount_kr: krBelop.describe("Totalbeløp i kroner inkl. mva, f.eks. 4990.5"),
         km: kmFelt.optional().describe("Km-stand ved utført arbeid, hvis kjent"),
         workshop: z.string().max(200).optional().describe("Verksted eller butikk"),
@@ -620,6 +629,7 @@ export function lagMcpServer(baseUrl: string, userId: number): McpServer {
           verksted: a.workshop?.trim() || null,
           notat: a.note?.trim() || null,
           kilde: a.source ?? null,
+          reparasjonstype: a.repair_type,
           markerUtfort: a.mark_reminders_done ? "auto" : undefined,
         });
         t.oppdaterSider(bil.id);
@@ -648,6 +658,7 @@ export function lagMcpServer(baseUrl: string, userId: number): McpServer {
               date: datoEllerDel.optional(),
               date_precision: presisjon.default("dag"),
               category: KATEGORI_ZOD,
+              repair_type: reparasjonstype.optional(),
               amount_kr: krBelop,
               km: kmFelt.optional(),
               workshop: z.string().max(200).optional(),
@@ -674,6 +685,7 @@ export function lagMcpServer(baseUrl: string, userId: number): McpServer {
           try {
             d = t.normaliserDato(e.date ?? null, e.date_precision, bil.kjopsdato);
             if (e.km != null && bil.startKm != null && e.km < bil.startKm) throw new t.Valideringsfeil(`km ${e.km} er lavere enn km ved kjøp`);
+            t.sjekkReparasjonstype(e.category, e.repair_type);
             const nokkel = `${d}|${e.category}|${tilOre(e.amount_kr)}`;
             if (sett.has(nokkel)) {
               status = "duplikat";
@@ -709,6 +721,7 @@ export function lagMcpServer(baseUrl: string, userId: number): McpServer {
               melding: r.melding,
               dato: r.dato ? datoMedPresisjon(r.dato, r.e.date_precision) : null,
               kategori: r.e.category,
+              ...(r.e.repair_type ? { reparasjonstype: r.e.repair_type } : {}),
               kr: r.e.amount_kr,
               km: r.e.km ?? null,
               verksted: r.e.workshop ?? null,
@@ -735,6 +748,7 @@ export function lagMcpServer(baseUrl: string, userId: number): McpServer {
             verksted: r.e.workshop?.trim() || null,
             notat: r.e.note?.trim() || null,
             kilde: r.e.source ?? null,
+            reparasjonstype: r.e.repair_type,
           });
           lagret.push(x.entry.id);
         }
@@ -988,12 +1002,13 @@ export function lagMcpServer(baseUrl: string, userId: number): McpServer {
     {
       title: "Endre oppføring",
       description:
-        "Retter en oppføring (dato/presisjon, kategori, beløp, km, verksted, notat, kilde). Felter som utelates beholdes; null tømmer km/verksted/notat/kilde.",
+        "Retter en oppføring (dato/presisjon, kategori, beløp, km, verksted, notat, kilde, reparasjonstype). Felter som utelates beholdes; null tømmer km/verksted/notat/kilde/reparasjonstype. Endres kategorien til noe annet enn reparasjon, fjernes typen.",
       inputSchema: {
         entry_id: z.number().int().positive(),
         date: datoEllerDel.optional(),
         date_precision: presisjon.optional(),
         category: KATEGORI_ZOD.optional(),
+        repair_type: reparasjonstype.nullable().optional(),
         amount_kr: krBelop.optional(),
         km: kmFelt.nullable().optional(),
         workshop: z.string().max(200).nullable().optional(),
@@ -1013,6 +1028,7 @@ export function lagMcpServer(baseUrl: string, userId: number): McpServer {
           verksted: a.workshop,
           notat: a.note,
           kilde: a.source,
+          reparasjonstype: a.repair_type,
         });
         t.oppdaterSider(e.vehicleId);
         return ok({ lagret: true, ...oppforingUt(e) });

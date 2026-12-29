@@ -64,6 +64,7 @@ Hver bruker har egne biler og ser bare dem. Det finnes ingen åpen registrering.
 - **Kjørelengde:** egen fane med km per måned og samme måned år for år, regnet ut fra avlesningene. Går det over 45 dager mellom to avlesninger, merkes månedene imellom som anslag. Km-grensen i forsikringen vises både her og på fanen Forsikring.
 - **Kontraktsdata:** selger, kjøper, bruktimport, tilbehør, serviceavtale og tidligere skader.
 - **Omregistreringsavgift:** eget valgfritt felt ved siden av kjøpsprisen. Avgiften teller i totalkostnaden og i kjøpsåret, men ikke i verditapet. Er den også ført som utgift, krysser du av for det, så den telles bare én gang.
+- **Reparasjonstype:** en reparasjon kan merkes med Bremser, 12V-batteri, Elektronikk, Karosseri eller Annet. Typen er valgfri, vises i listene og kan filtreres på under Kostnader. I summer og grafer er Reparasjon fortsatt én kategori.
 - **Bilparken:** tidslinje over alle eierskap og total kostnad per år, med drift og verditap fordelt jevnt over eierperioden.
 
 ## Månedlig varsel om km-stand

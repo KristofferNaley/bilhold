@@ -76,6 +76,17 @@ export const LADESTEDER = ["hjemme", "jobb", "offentlig"] as const;
 export type Ladested = (typeof LADESTEDER)[number];
 export const LADESTED_NAVN: Record<Ladested, string> = { hjemme: "Hjemme", jobb: "Jobb", offentlig: "Offentlig" };
 
+/** Hva en reparasjon gjaldt. Valgfritt felt under kategorien «reparasjon», ikke en egen kategori i summer og grafer. */
+export const REPARASJONSTYPER = ["bremser", "batteri_12v", "elektronikk", "karosseri", "annet"] as const;
+export type Reparasjonstype = (typeof REPARASJONSTYPER)[number];
+export const REPARASJONSTYPE_NAVN: Record<Reparasjonstype, string> = {
+  bremser: "Bremser",
+  batteri_12v: "12V-batteri",
+  elektronikk: "Elektronikk",
+  karosseri: "Karosseri",
+  annet: "Annet",
+};
+
 export const BETALINGSFREKVENSER = ["maanedlig", "kvartalsvis", "aarlig"] as const;
 export type Betalingsfrekvens = (typeof BETALINGSFREKVENSER)[number];
 
