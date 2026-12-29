@@ -5,8 +5,8 @@ import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
-import { attachment, vehicle } from "@/db/schema";
-import { endreBil, opprettBil, type EndringBil } from "@/lib/tjenester";
+import { attachment, vehicle, type Vehicle } from "@/db/schema";
+import { endreBil, opprettBil, vinFraSvv, type EndringBil } from "@/lib/tjenester";
 import { krevBruker } from "@/lib/auth";
 import { finnBil } from "@/lib/tilgang";
 import * as s from "@/lib/skjema";
@@ -47,8 +47,8 @@ function lesBil(f: FormData): EndringBil & { regnr: string; merke: string; model
 }
 
 /** SVV-felt som lagres ved siden av manuelle felt. Overskriver aldri merke/modell osv. */
-async function svvFelter(regnr: string) {
-  const r = await slaaOppRegnr(regnr);
+async function svvFelter(bil: Vehicle) {
+  const r = await slaaOppRegnr(bil.regnr);
   if (!r.ok) return { feil: feilmelding(r.feil) } as const;
   return {
     felter: {
@@ -56,7 +56,7 @@ async function svvFelter(regnr: string) {
       svvHentet: new Date(),
       euFrist: r.uttrekk.euFrist,
       euSistGodkjent: r.uttrekk.euSistGodkjent,
-      understellsnummer: r.uttrekk.understellsnummer,
+      ...vinFraSvv(bil, r.uttrekk.understellsnummer),
       svvStatus: r.uttrekk.registreringsstatus,
       svvAvregistrert: r.uttrekk.avregistrertDato,
     },
@@ -91,7 +91,7 @@ export async function oppdaterFraSvv(_prev: SkjemaState, f: FormData): Promise<S
   const t = await finnBil(bruker.id, vehicleId, "skriv");
   if (!t) return { feil: "Ukjent bil." };
   const bil = t.bil;
-  const svv = await svvFelter(bil.regnr);
+  const svv = await svvFelter(bil);
   if ("feil" in svv) return { feil: svv.feil };
   await db.update(vehicle).set(svv.felter).where(eq(vehicle.id, vehicleId));
   revalidatePath("/", "layout");

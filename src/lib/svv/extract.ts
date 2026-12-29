@@ -103,6 +103,14 @@ export function naboRegnr(regnr: string): string[] {
   return [...res].filter((x) => x !== r && erGyldigRegnr(x)).slice(0, 6);
 }
 
+/**
+ * Skal understellsnummeret fra SVV settes inn? Ja når feltet er tomt eller verdien der kom fra SVV.
+ * Et nummer brukeren har skrevet selv, beholdes. Det har ingen kilde, eller kilden "manuell".
+ */
+export function brukVinFraSvv(vin: string | null | undefined, kilde: string | undefined): boolean {
+  return !vin?.trim() || kilde === "svv";
+}
+
 /** SVV-statuskode for vraket kjøretøy. Ekte svar: { kodeVerdi: "VRAKET", kodeNavn: "Endelig avregistrert Vraket" }. */
 export function erVraketStatus(kode: string | null | undefined): boolean {
   return (kode ?? "").toUpperCase() === "VRAKET";

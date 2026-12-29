@@ -10,7 +10,7 @@ import { endreBil, slettBilMyk, type EndringBil } from "@/lib/tjenester";
 import * as s from "@/lib/skjema";
 import type { SkjemaState } from "@/components/Skjema";
 
-const SVV_FELT = ["regnr", "merke", "modell", "aarsmodell", "drivstofftype", "eu_frist"] as const;
+const SVV_FELT = ["regnr", "merke", "modell", "aarsmodell", "drivstofftype", "eu_frist", "vin"] as const;
 
 function lesFeltKilder(f: FormData): NonNullable<EndringBil["feltKilder"]> {
   const rå = s.tekst(f, "felt_kilder");

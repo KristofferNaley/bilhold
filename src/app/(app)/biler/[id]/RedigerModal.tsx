@@ -6,6 +6,7 @@
 import { startTransition, useActionState, useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { BILFARGER, type BilfargeId } from "@/lib/kategorier";
+import { brukVinFraSvv } from "@/lib/svv/extract";
 import { lastOpp } from "@/lib/opplasting-klient";
 import { Feilmelding } from "@/components/ui";
 import type { SkjemaState } from "@/components/Skjema";
@@ -236,7 +237,7 @@ export function RedigerModal({ bil, start, svvAktiv }: { bil: BilModalData; star
     setSvv({ laster: true });
     try {
       const res = await fetch("/api/svv", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ regnr }) });
-      const d = (await res.json()) as { ok: boolean; melding?: string; uttrekk?: { merke: string | null; modell: string | null; aarsmodell: number | null; drivstofftype: string | null; euFrist: string | null } };
+      const d = (await res.json()) as { ok: boolean; melding?: string; uttrekk?: { merke: string | null; modell: string | null; aarsmodell: number | null; drivstofftype: string | null; euFrist: string | null; understellsnummer: string | null } };
       if (!d.ok || !d.uttrekk) {
         setSvv({ laster: false, feil: d.melding ?? "Oppslaget feilet." });
         return;
@@ -253,8 +254,15 @@ export function RedigerModal({ bil, start, svvAktiv }: { bil: BilModalData; star
       for (const [navn, verdi] of [["merke", u.merke], ["modell", u.modell], ["aarsmodell", u.aarsmodell], ["drivstofftype", u.drivstofftype], ["eu_frist", u.euFrist]] as const) {
         if (sett(navn, verdi)) fylt[navn] = { kilde: "svv", tidspunkt: nå };
       }
+      const vin = (form.elements.namedItem("vin") as HTMLInputElement).value.trim();
+      const brukVin = brukVinFraSvv(vin, kilder.vin?.kilde);
+      if (brukVin && sett("vin", u.understellsnummer)) fylt.vin = { kilde: "svv", tidspunkt: nå };
+      const avvik = !brukVin && u.understellsnummer && u.understellsnummer.toUpperCase() !== vin.toUpperCase();
       setKilder((k) => ({ ...k, ...fylt }));
-      setSvv({ laster: false, ok: `Fylte ut ${Object.keys(fylt).length} felt fra Statens vegvesen.` });
+      setSvv({
+        laster: false,
+        ok: `Fylte ut ${Object.keys(fylt).length} felt fra Statens vegvesen.${avvik ? ` Understellsnummeret du har skrevet, er beholdt. Vegvesenet oppgir ${u.understellsnummer}.` : ""}`,
+      });
       ogsaaDirty();
     } catch {
       setSvv({ laster: false, feil: "Fikk ikke kontakt med serveren." });
@@ -403,7 +411,7 @@ export function RedigerModal({ bil, start, svvAktiv }: { bil: BilModalData; star
                   <input id="kallenavn" name="kallenavn" defaultValue={bil.kallenavn} className="input" />
                 </div>
                 <div>
-                  <label className="label" htmlFor="vin">Understellsnr. (VIN) <span className="font-normal text-dempet">(valgfritt)</span></label>
+                  <label className="label" htmlFor="vin">Understellsnr. (VIN) <span className="font-normal text-dempet">(valgfritt)</span>{merke("vin")}</label>
                   <input id="vin" name="vin" defaultValue={bil.vin} maxLength={17} autoCapitalize="characters" className="input font-mono uppercase" />
                 </div>
               </div>

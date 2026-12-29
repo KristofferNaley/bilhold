@@ -169,6 +169,13 @@
       "when": 1798583207204,
       "tag": "0023_push_varsel",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798585111188,
+      "tag": "0024_ett_understellsnummer",
+      "breakpoints": true
     }
   ]
 }
