@@ -16,6 +16,8 @@
     "sett-passord": "tsx scripts/sett-passord.ts"
   },
   "dependencies": {
+    "@cantoo/fontkit": "^2.0.12",
+    "@cantoo/pdf-lib": "^2.11.1",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "bcryptjs": "^3.0.3",
     "drizzle-orm": "^0.45.4",
