@@ -232,6 +232,8 @@ describe.skipIf(!url)("isolasjon mellom brukere (database)", async () => {
     expect((await hent()).status).toBe(404);
     expect((await last({ vehicle_id: bilB })).status).toBe(400);
     expect((await last({ vehicle_id: bilA, entry_id: oppf })).status).toBe(400);
+    expect((await last({ vehicle_id: bilA, avtale_id: avtale })).status).toBe(400);
+    expect((await last({ vehicle_id: bilB, avtale_id: avtale })).status).toBe(400);
     expect(await tilstand()).toBe(for_);
     innlogget.bruker = B;
     expect((await hent()).status).toBe(200);

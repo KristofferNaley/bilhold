@@ -534,7 +534,7 @@ export function lagMcpServer(baseUrl: string, userId: number): McpServer {
     {
       title: "Dokumenter og vedlegg",
       description:
-        "Alle opplastede dokumenter, bilder og vedlegg på en bil, med type (kjøpekontrakt, kontrollseddel, faktura …) og hvilken oppføring de hører til.",
+        "Alle opplastede dokumenter, bilder og vedlegg på en bil, med type (kjøpekontrakt, kontrollseddel, faktura …) og hvilken oppføring eller forsikringsavtale de hører til.",
       inputSchema: { car_id: bilId },
       annotations: LES,
     },
@@ -553,6 +553,7 @@ export function lagMcpServer(baseUrl: string, userId: number): McpServer {
             km: a.km,
             leverandor: a.leverandor,
             entry_id: a.entryId,
+            insurance_id: a.forsikringsavtaleId,
             lastet_opp: a.opprettet.toISOString().slice(0, 10),
             er_hovedbilde: bil.hovedbildeId === a.id,
           })),

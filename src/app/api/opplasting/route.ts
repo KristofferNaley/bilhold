@@ -1,7 +1,7 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
-import { entry, vehicle } from "@/db/schema";
+import { entry, forsikringsavtale, vehicle } from "@/db/schema";
 import { hentBruker } from "@/lib/auth";
 import { LENKE_MAKS_FILER, hentOpplastingslenke, registrerBruktLenke, sjekkDokumentKm, sjekkDokumenttype, sjekkMeta, synkDokumentKm, type DokumentMeta } from "@/lib/dokumenter";
 import { krevBil } from "@/lib/tilgang";
@@ -14,7 +14,7 @@ import { OpplastingsFeil, lagreFiler, validerFiler } from "@/lib/uploads";
  * ligner angrepsmønstre, noe vanlige JPEG-bilder ofte gjør. Denne ruten går fint gjennom.
  *
  * Tilgang: innlogget bruker med skrivetilgang til bilen, ELLER en gyldig opplastingslenke (token).
- * Felt: vehicle_id, entry_id (valgfri), formaal ("vedlegg" | "hovedbilde"), dokumenttype (valgfri),
+ * Felt: vehicle_id, entry_id (valgfri), avtale_id (valgfri forsikringsavtale, bare innlogget), formaal ("vedlegg" | "hovedbilde"), dokumenttype (valgfri),
  *       tittel, dokument_dato, km, leverandor (valgfrie, bare innlogget), token (valgfri), fil (én eller flere)
  */
 export async function POST(req: Request) {
@@ -37,7 +37,7 @@ export async function POST(req: Request) {
     let entryId: number | null;
     let dokumenttype = sjekkDokumenttype(f.get("dokumenttype"));
     let lenkeId: number | null = null;
-    let meta: DokumentMeta | undefined;
+    let meta: (DokumentMeta & { forsikringsavtaleId?: number }) | undefined;
 
     const token = f.get("token");
     if (typeof token === "string" && token) {
@@ -63,6 +63,17 @@ export async function POST(req: Request) {
       }
       // Valideres før noe lagres på disk
       meta = sjekkMeta({ tittel: f.get("tittel"), dokumentDato: f.get("dokument_dato"), km: f.get("km"), leverandor: f.get("leverandor") });
+      const avtaleId = f.get("avtale_id");
+      if (avtaleId) {
+        const [a] = await db
+          .select()
+          .from(forsikringsavtale)
+          .where(and(eq(forsikringsavtale.id, Number(avtaleId) || 0), eq(forsikringsavtale.vehicleId, vehicleId)));
+        if (!a) throw new Valideringsfeil("Fant ikke forsikringsavtalen.");
+        dokumenttype = dokumenttype ?? "forsikring";
+        // Dokumentet arver selskap og startdato fra avtalen når det ikke er oppgitt. Kan rettes på dokumentet etterpå.
+        meta = { ...meta, forsikringsavtaleId: a.id, leverandor: meta.leverandor ?? a.selskap, dokumentDato: meta.dokumentDato ?? a.fraDato };
+      }
       await sjekkDokumentKm(vehicleId, meta);
     }
 

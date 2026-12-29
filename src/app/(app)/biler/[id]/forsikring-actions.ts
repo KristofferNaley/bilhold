@@ -37,7 +37,7 @@ export async function lagreAvtale(_p: SkjemaState, f: FormData): Promise<SkjemaS
     }
     const a = await lagreAvtaleMedKostnad(bruker.id, vehicleId, id, data, fastKostnad);
     revalidatePath("/", "layout");
-    return { ok: a.fraDato ? `Avtalen fra ${dato(a.fraDato)} er lagret.` : "Avtalen er lagret." };
+    return { ok: a.fraDato ? `Avtalen fra ${dato(a.fraDato)} er lagret.` : "Avtalen er lagret.", data: { avtaleId: a.id } };
   });
 }
 

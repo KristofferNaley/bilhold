@@ -210,6 +210,7 @@ function Visning({ d, leverandorer, forrige, neste, lukk }: { d: DokumentRad; le
                 <Rad k="Leverandør">{d.leverandor ?? "–"}</Rad>
                 {d.bil && <Rad k="Bil"><a href={d.bil.href} className="lenke">{d.bil.navn}</a></Rad>}
                 {d.kobling && <Rad k="Koblet til"><a href={d.kobling.href} className="lenke">{d.kobling.tekst}</a></Rad>}
+                {d.avtale && <Rad k="Forsikringsavtale"><a href={d.avtale.href} className="lenke">{d.avtale.tekst}</a></Rad>}
                 <Rad k="Lastet opp">{d.datoTekst}</Rad>
                 <Rad k="Fil"><span className="break-all">{d.originalnavn}</span> · {kb(d.storrelse)}</Rad>
               </dl>

@@ -190,6 +190,13 @@
       "when": 1798586374669,
       "tag": "0026_reparasjonstype",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1798586671162,
+      "tag": "0027_forsikringsvedlegg",
+      "breakpoints": true
     }
   ]
 }

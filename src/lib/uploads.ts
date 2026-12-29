@@ -54,7 +54,7 @@ export async function lagreFil(
   vehicleId: number,
   entryId: number | null,
   dokumenttype: Dokumenttype | null = null,
-  meta: Partial<Pick<Attachment, "tittel" | "dokumentDato" | "km" | "leverandor">> = {},
+  meta: Partial<Pick<Attachment, "tittel" | "dokumentDato" | "km" | "leverandor" | "forsikringsavtaleId">> = {},
 ): Promise<Attachment> {
 
   const mappe = String(vehicleId);

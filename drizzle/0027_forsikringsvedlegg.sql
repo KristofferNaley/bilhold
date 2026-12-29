@@ -1,0 +1,3 @@
+ALTER TABLE "attachment" ADD COLUMN "forsikringsavtale_id" integer;--> statement-breakpoint
+ALTER TABLE "attachment" ADD CONSTRAINT "attachment_forsikringsavtale_id_forsikringsavtale_id_fk" FOREIGN KEY ("forsikringsavtale_id") REFERENCES "public"."forsikringsavtale"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "attachment_forsikringsavtale_idx" ON "attachment" USING btree ("forsikringsavtale_id");
