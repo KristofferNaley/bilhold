@@ -39,7 +39,7 @@ export function kmVarselBekreftelse(idag = iDag()): Varsel {
 /** Aktive biler brukeren kan skrive til, som ikke har fått en avlesning de siste dagene. */
 async function bilerSomMangler(userId: number, idag: string) {
   const rader = await db
-    .select({ id: vehicle.id, merke: vehicle.merke, modell: vehicle.modell, kallenavn: vehicle.kallenavn, rolle: vehicleMember.rolle })
+    .select({ id: vehicle.id, merke: vehicle.merke, modell: vehicle.modell, kallenavn: vehicle.kallenavn, kjopsdato: vehicle.kjopsdato, startKm: vehicle.startKm, rolle: vehicleMember.rolle })
     .from(vehicleMember)
     .innerJoin(vehicle, eq(vehicle.id, vehicleMember.vehicleId))
     .where(and(eq(vehicleMember.userId, userId), isNull(vehicle.slettet), isNull(vehicle.salgsdato)))
@@ -47,6 +47,8 @@ async function bilerSomMangler(userId: number, idag: string) {
   const siden = leggTilDager(idag, -NYLIG_DAGER);
   const res: { id: number; navn: string }[] = [];
   for (const b of rader.filter((r) => kanSkrive(r.rolle))) {
+    // Km ved kjøp teller også, så en nykjøpt bil ikke gir varsel med en gang
+    if (b.startKm != null && b.kjopsdato && b.kjopsdato >= siden) continue;
     const avl = await db.select({ dato: odometerReading.dato }).from(odometerReading).where(eq(odometerReading.vehicleId, b.id));
     if (!avl.some((a) => a.dato >= siden)) res.push({ id: b.id, navn: b.kallenavn ?? `${b.merke} ${b.modell}` });
   }

@@ -314,7 +314,7 @@ export function lagMcpServer(baseUrl: string, userId: number): McpServer {
         if (!d) return feil(`Fant ingen bil med id ${id}.`);
         const o = d.okonomi;
         const aktiv = !d.bil.salgsdato;
-        const avtaler = avtalerMedKm(d.avtaler, d.avlesninger, iDag()).map(avtaleUt);
+        const avtaler = avtalerMedKm(d.avtaler, d.kmPunkter, iDag()).map(avtaleUt);
         const faste = await okonomi.poster(userId, d.bil.id);
         const f = d.kmEstimat ? forsikringsgrense(d.kmEstimat.kmPerAar) : null;
         return ok({
@@ -1211,7 +1211,7 @@ export function lagMcpServer(baseUrl: string, userId: number): McpServer {
         const r = await lagreAvtaleMedKostnad(userId, bil.id, a.insurance_id ?? null, data);
         t.oppdaterSider(bil.id);
         const d = (await hentBil(bil.id, userId))!;
-        return ok({ lagret: true, car_id: bil.id, insurance_id: r.id, forsikringsavtaler: avtalerMedKm(d.avtaler, d.avlesninger, iDag()).map(avtaleUt), lenke: lenke(`/biler/${bil.id}?fane=forsikring`) });
+        return ok({ lagret: true, car_id: bil.id, insurance_id: r.id, forsikringsavtaler: avtalerMedKm(d.avtaler, d.kmPunkter, iDag()).map(avtaleUt), lenke: lenke(`/biler/${bil.id}?fane=forsikring`) });
       }),
   );
 

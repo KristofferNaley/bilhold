@@ -25,7 +25,7 @@ export default async function Historikk({ params, searchParams }: { params: Prom
   const { bil } = d;
   const { grupper, ovrige } = byggHistorikk(d.entries, d.vedlegg);
   const dokNavn = (x: (typeof d.vedlegg)[number]) => x.tittel ?? (x.dokumenttype ? DOKUMENTTYPE_NAVN[x.dokumenttype] : x.originalnavn);
-  const avl = [...d.avlesninger].sort((a, b) => (a.dato < b.dato ? -1 : 1));
+  const avl = [...d.kmPunkter].sort((a, b) => (a.dato < b.dato ? -1 : 1));
   const info: [string, string | null][] = [
     ["Registreringsnummer", bil.regnr],
     ["Understellsnummer (VIN)", bil.vin],

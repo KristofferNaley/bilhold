@@ -89,7 +89,7 @@ export default async function BilSide({ params, searchParams }: PageProps<"/bile
   const vistRedigering = skriv && redigerSeksjon ? (sp.vrak === "1" ? ("kjop" as Seksjon) : redigerSeksjon) : null;
   const postListe = await hentPoster(bruker.id, bil.id);
   const leverandorer = fane === "dokumenter" ? await tidligereVerksteder(bruker.id) : [];
-  const kmAvl = [...d.avlesninger];
+  const kmAvl = d.kmPunkter;
   const avtaler = avtalerMedKm(d.avtaler, kmAvl, idag);
   // ?rediger=forsikring åpner gjeldende avtale (eller en ny hvis ingen gjelder), ?avtale=ny|id en bestemt
   const gjeldende = avtaler.find((a) => a.status === "gjeldende");
@@ -462,9 +462,9 @@ export default async function BilSide({ params, searchParams }: PageProps<"/bile
           <section className="card space-y-3" aria-labelledby="avlesninger-tittel">
             <div className="flex items-baseline justify-between gap-2">
               <h2 id="avlesninger-tittel" className="h2">Avlesninger</h2>
-              <span className="text-sm text-dempet">{kmAvl.length} stk{k12 ? ` · ${km(k12.km)} siste 12 mnd` : ""}</span>
+              <span className="text-sm text-dempet">{d.avlesninger.length} stk{k12 ? ` · ${km(k12.km)} siste 12 mnd` : ""}</span>
             </div>
-            <KmTabell avlesninger={d.avlesninger} vehicleId={bil.id} skriv={skriv} />
+            <KmTabell avlesninger={d.avlesninger} vehicleId={bil.id} skriv={skriv} endreHref={faneHref("km", "rediger=kjop")} />
           </section>
         </div>
       )}
