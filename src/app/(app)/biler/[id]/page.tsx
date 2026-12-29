@@ -99,7 +99,7 @@ export default async function BilSide({ params, searchParams }: PageProps<"/bile
   const vedleggPerEntry = new Map<number, number>();
   for (const a of d.vedlegg) if (a.entryId) vedleggPerEntry.set(a.entryId, (vedleggPerEntry.get(a.entryId) ?? 0) + 1);
   // Bilder av bilen: bilder uten oppføring og uten dokumenttype. Alt annet er dokumenter.
-  const galleri = d.vedlegg.filter((a) => a.type === "bilde" && !a.entryId && !a.dokumenttype);
+  const galleri = d.vedlegg.filter((a) => a.type === "bilde" && !a.entryId && !a.dokumenttype && !a.forsikringsavtaleId);
   const dokumenter = d.vedlegg.filter((a) => !galleri.includes(a));
   const inaktive = d.paaminnelser.filter((p) => !p.aktiv);
   const vraket = bil.avslutning === "vraket";
@@ -471,7 +471,7 @@ export default async function BilSide({ params, searchParams }: PageProps<"/bile
 
       {fane === "forsikring" && (
         <div className="space-y-6">
-          <ForsikringKort bilId={bil.id} avtaler={avtaler} avlesninger={kmAvl} idag={idag} kanRedigere={skriv} />
+          <ForsikringKort bilId={bil.id} avtaler={avtaler} vedlegg={d.vedlegg} avlesninger={kmAvl} idag={idag} kanRedigere={skriv} />
           {aktiv && d.kmEstimat && <GrenseRaad bilId={bil.id} estimat={d.kmEstimat} grense={gjeldende?.avtale.kmGrense ?? null} />}
         </div>
       )}
@@ -485,7 +485,7 @@ export default async function BilSide({ params, searchParams }: PageProps<"/bile
             </div>
             <DokumentGalleri
               leverandorer={leverandorer}
-              dokumenter={sorterDokumenter(dokumenter.map((x) => tilDokumentRad(x, { regnr: bil.regnr, entry: d.entries.find((e) => e.id === x.entryId), bil: null, kanRedigere: skriv })))}
+              dokumenter={sorterDokumenter(dokumenter.map((x) => tilDokumentRad(x, { regnr: bil.regnr, entry: d.entries.find((e) => e.id === x.entryId), avtale: d.avtaler.find((a) => a.id === x.forsikringsavtaleId), bil: null, kanRedigere: skriv })))}
             />
             {skriv && <GalleriOpplasting vehicleId={bil.id} medType knapp="Velg dokument" leverandorer={leverandorer} />}
           </section>
@@ -513,6 +513,7 @@ export default async function BilSide({ params, searchParams }: PageProps<"/bile
           key={valgtAvtale?.avtale.id ?? "ny"}
           vehicleId={bil.id}
           avtale={valgtAvtale && avtaleSkjema(valgtAvtale, postListe.some((p) => p.forsikringsavtaleId === valgtAvtale.avtale.id && p.aktiv))}
+          vedlegg={d.vedlegg.filter((a) => a.forsikringsavtaleId != null && a.forsikringsavtaleId === valgtAvtale?.avtale.id).map((a) => ({ id: a.id, navn: a.tittel ?? a.originalnavn, storrelse: a.storrelse }))}
           lopende={avtaler.find((a) => !a.avtale.tilDato)?.avtale.selskap ?? (avtaler.some((a) => !a.avtale.tilDato) ? "Den løpende avtalen" : null)}
         />
       )}

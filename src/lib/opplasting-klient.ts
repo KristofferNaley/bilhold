@@ -8,11 +8,12 @@ export interface OpplastingSvar {
 
 export async function lastOpp(
   filer: File[],
-  mal: { vehicleId: number; entryId?: number | null; formaal?: "vedlegg" | "hovedbilde"; dokumenttype?: string | null; token?: string; meta?: Record<string, string> },
+  mal: { vehicleId: number; entryId?: number | null; avtaleId?: number | null; formaal?: "vedlegg" | "hovedbilde"; dokumenttype?: string | null; token?: string; meta?: Record<string, string> },
 ): Promise<OpplastingSvar> {
   const fd = new FormData();
   fd.set("vehicle_id", String(mal.vehicleId));
   if (mal.entryId) fd.set("entry_id", String(mal.entryId));
+  if (mal.avtaleId) fd.set("avtale_id", String(mal.avtaleId));
   if (mal.formaal) fd.set("formaal", mal.formaal);
   if (mal.dokumenttype) fd.set("dokumenttype", mal.dokumenttype);
   if (mal.token) fd.set("token", mal.token);

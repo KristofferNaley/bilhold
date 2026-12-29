@@ -5,7 +5,8 @@ import { grenseAndel, kmSiste12Mnd, prognoseGrense } from "@/lib/calc/forsikring
 import { forsikringsgrense, type Avlesning, type KmEstimat } from "@/lib/calc/kmPerAar";
 import { vurderGrense } from "@/lib/calc/kmPerMaaned";
 import { dato, km, kr } from "@/lib/format";
-import type { Forsikringsavtale } from "@/db/schema";
+import type { Attachment, Forsikringsavtale } from "@/db/schema";
+import { Ikon } from "@/components/Ikon";
 
 const BETALING = { maanedlig: "Månedlig", kvartalsvis: "Kvartalsvis", aarlig: "Årlig" } as const;
 type Avtale = AvtaleMedKm<Forsikringsavtale>;
@@ -15,7 +16,7 @@ const PER = { maanedlig: "måned", kvartalsvis: "kvartal", aarlig: "år" } as co
 const periode = (a: Forsikringsavtale) => `${a.fraDato ? dato(a.fraDato) : "Ukjent start"} – ${a.tilDato ? dato(a.tilDato) : "løpende"}`;
 
 /** Forsikringskortet på «Forsikring»-fanen: bruk mot km-grensen i gjeldende avtale, og historikken over alle avtaler. */
-export function ForsikringKort({ bilId, avtaler, avlesninger, idag, kanRedigere }: { bilId: number; avtaler: Avtale[]; avlesninger: Avlesning[]; idag: string; kanRedigere: boolean }) {
+export function ForsikringKort({ bilId, avtaler, vedlegg, avlesninger, idag, kanRedigere }: { bilId: number; avtaler: Avtale[]; vedlegg: Attachment[]; avlesninger: Avlesning[]; idag: string; kanRedigere: boolean }) {
   const naa = avtaler.find((a) => a.status === "gjeldende");
   const kommende = avtaler.filter((a) => a.status === "kommende").reverse();
   const tidligere = avtaler.filter((a) => a.status === "avsluttet");
@@ -39,14 +40,14 @@ export function ForsikringKort({ bilId, avtaler, avlesninger, idag, kanRedigere 
         )}
       </div>
       {!naa && <p className="text-sm text-dempet">{avtaler.length ? "Ingen avtale gjelder i dag." : "Ingen forsikring er lagt inn ennå."}</p>}
-      {naa && <Gjeldende a={naa} avlesninger={avlesninger} idag={idag} />}
-      <Liste tittel={kommende.length > 1 ? "Kommende avtaler" : "Kommende avtale"} avtaler={kommende} bilId={bilId} kanRedigere={kanRedigere} />
-      <Liste tittel="Tidligere avtaler" avtaler={tidligere} bilId={bilId} kanRedigere={kanRedigere} />
+      {naa && <Gjeldende a={naa} vedlegg={vedlegg} avlesninger={avlesninger} idag={idag} />}
+      <Liste tittel={kommende.length > 1 ? "Kommende avtaler" : "Kommende avtale"} avtaler={kommende} vedlegg={vedlegg} bilId={bilId} kanRedigere={kanRedigere} />
+      <Liste tittel="Tidligere avtaler" avtaler={tidligere} vedlegg={vedlegg} bilId={bilId} kanRedigere={kanRedigere} />
     </section>
   );
 }
 
-function Liste({ tittel, avtaler, bilId, kanRedigere }: { tittel: string; avtaler: Avtale[]; bilId: number; kanRedigere: boolean }) {
+function Liste({ tittel, avtaler, vedlegg, bilId, kanRedigere }: { tittel: string; avtaler: Avtale[]; vedlegg: Attachment[]; bilId: number; kanRedigere: boolean }) {
   if (avtaler.length === 0) return null;
   return (
     <div className="border-t border-kant pt-4">
@@ -62,6 +63,7 @@ function Liste({ tittel, avtaler, bilId, kanRedigere }: { tittel: string; avtale
                   {status === "avsluttet" ? `${kmTekst(start)} – ${kmTekst(slutt)}` : `Starter på ${kmTekst(start)}`}
                 </div>
               )}
+              <Vedleggslenker avtaleId={a.id} vedlegg={vedlegg} />
             </div>
             <div className="text-right tabular-nums">
               {kjort != null && <div className="font-medium">{km(kjort)} kjørt</div>}
@@ -76,6 +78,24 @@ function Liste({ tittel, avtaler, bilId, kanRedigere }: { tittel: string; avtale
         ))}
       </ul>
     </div>
+  );
+}
+
+/** Polisen og andre filer på avtalen. Åpnes i ny fane. */
+function Vedleggslenker({ avtaleId, vedlegg }: { avtaleId: number; vedlegg: Attachment[] }) {
+  const egne = vedlegg.filter((v) => v.forsikringsavtaleId === avtaleId);
+  if (egne.length === 0) return null;
+  return (
+    <ul className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-sm" aria-label="Vedlegg">
+      {egne.map((v) => (
+        <li key={v.id} className="max-w-full">
+          <a href={`/api/filer/${v.id}`} target="_blank" rel="noopener" className="lenke flex items-center gap-1.5">
+            <Ikon navn="vedlegg" storrelse={14} />
+            <span className="truncate">{v.tittel ?? v.originalnavn}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -143,7 +163,7 @@ export function Grensebruk({ a: { avtale, start }, avlesninger, idag }: { a: Avt
   );
 }
 
-function Gjeldende({ a, avlesninger, idag }: { a: Avtale; avlesninger: Avlesning[]; idag: string }) {
+function Gjeldende({ a, vedlegg, avlesninger, idag }: { a: Avtale; vedlegg: Attachment[]; avlesninger: Avlesning[]; idag: string }) {
   const { avtale, start } = a;
   return (
     <>
@@ -181,6 +201,7 @@ function Gjeldende({ a, avlesninger, idag }: { a: Avtale; avlesninger: Avlesning
           <dd className="tabular-nums">{avtale.egenandel != null ? kr(avtale.egenandel) : <span className="muted italic">ikke oppgitt</span>}</dd>
         </div>
       </dl>
+      <Vedleggslenker avtaleId={avtale.id} vedlegg={vedlegg} />
     </>
   );
 }

@@ -1,4 +1,4 @@
-import type { Attachment, Entry } from "@/db/schema";
+import type { Attachment, Entry, Forsikringsavtale } from "@/db/schema";
 import { KATEGORI_KORT, dato } from "./format";
 import { dokumentNavn } from "./dokumentnavn";
 
@@ -22,6 +22,8 @@ export interface DokumentRad {
   storrelse: number;
   /** Utgiften dokumentet hører til. Beløp i øre */
   kobling: { tekst: string; href: string; kategori: string; belop: number } | null;
+  /** Forsikringsavtalen dokumentet hører til */
+  avtale: { tekst: string; href: string } | null;
   forslag: { dato: string; km: number | null; leverandor: string | null } | null;
   bil: { navn: string; href: string } | null;
   kanRedigere: boolean;
@@ -29,7 +31,7 @@ export interface DokumentRad {
 
 export function tilDokumentRad(
   a: Attachment,
-  o: { regnr: string; entry?: Entry; bil: DokumentRad["bil"]; kanRedigere: boolean },
+  o: { regnr: string; entry?: Entry; avtale?: Forsikringsavtale; bil: DokumentRad["bil"]; kanRedigere: boolean },
 ): DokumentRad {
   const lastetOpp = a.opprettet.toISOString().slice(0, 10);
   const e = o.entry;
@@ -49,6 +51,9 @@ export function tilDokumentRad(
     sortering: a.dokumentDato ?? lastetOpp,
     storrelse: a.storrelse,
     kobling: e ? { tekst: `${KATEGORI_KORT[e.kategori]} ${dato(e.dato)}`, href: `/oppforing/${e.id}/rediger`, kategori: KATEGORI_KORT[e.kategori], belop: e.belop } : null,
+    avtale: o.avtale
+      ? { tekst: `${o.avtale.selskap ?? "Forsikring"}${o.avtale.fraDato ? ` fra ${dato(o.avtale.fraDato)}` : ""}`, href: `/biler/${a.vehicleId}?fane=forsikring${o.kanRedigere ? `&avtale=${o.avtale.id}` : ""}` }
+      : null,
     forslag: e && e.datoPresisjon === "dag" ? { dato: e.dato, km: e.km, leverandor: e.verksted } : null,
     bil: o.bil,
     kanRedigere: o.kanRedigere,

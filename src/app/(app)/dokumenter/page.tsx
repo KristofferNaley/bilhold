@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
-import { attachment, entry, vehicleMember } from "@/db/schema";
+import { attachment, entry, forsikringsavtale, vehicleMember } from "@/db/schema";
 import { krevBruker } from "@/lib/auth";
 import { bilerTilMeny, tidligereVerksteder } from "@/lib/data";
 import { DokumentGalleri, } from "@/components/DokumentGalleri";
@@ -15,16 +15,17 @@ export default async function DokumenterSide() {
   const biler = await bilerTilMeny(bruker.id);
   const ider = biler.map((b) => b.id);
   const vedlegg = ider.length ? await db.select().from(attachment).where(inArray(attachment.vehicleId, ider)).orderBy(desc(attachment.opprettet)) : [];
-  const dokumenter = vedlegg.filter((a) => a.type === "pdf" || a.dokumenttype != null || a.entryId != null);
+  const dokumenter = vedlegg.filter((a) => a.type === "pdf" || a.dokumenttype != null || a.entryId != null || a.forsikringsavtaleId != null);
   const entryIder = [...new Set(dokumenter.map((a) => a.entryId).filter((x): x is number => x != null))];
   const entries = entryIder.length ? await db.select().from(entry).where(inArray(entry.id, entryIder)) : [];
+  const avtaler = dokumenter.some((a) => a.forsikringsavtaleId) ? await db.select().from(forsikringsavtale).where(inArray(forsikringsavtale.vehicleId, ider)) : [];
   const perEntry = new Map(entries.map((e) => [e.id, e]));
   const regnr = new Map(biler.map((b) => [b.id, b.regnr]));
   const bilNavn = new Map(biler.map((b) => [b.id, { navn: b.kallenavn ?? `${b.merke} ${b.modell}`, href: `/biler/${b.id}?fane=dokumenter` }]));
   const medlem = ider.length ? await db.select({ vehicleId: vehicleMember.vehicleId, rolle: vehicleMember.rolle }).from(vehicleMember).where(and(eq(vehicleMember.userId, bruker.id), inArray(vehicleMember.vehicleId, ider))) : [];
   const skrivbar = new Set(medlem.filter((m) => kanSkrive(m.rolle)).map((m) => m.vehicleId));
   const rader = sorterDokumenter(
-    dokumenter.map((a) => tilDokumentRad(a, { regnr: regnr.get(a.vehicleId) ?? "", entry: a.entryId ? perEntry.get(a.entryId) : undefined, bil: bilNavn.get(a.vehicleId) ?? null, kanRedigere: skrivbar.has(a.vehicleId) })),
+    dokumenter.map((a) => tilDokumentRad(a, { regnr: regnr.get(a.vehicleId) ?? "", entry: a.entryId ? perEntry.get(a.entryId) : undefined, avtale: avtaler.find((x) => x.id === a.forsikringsavtaleId), bil: bilNavn.get(a.vehicleId) ?? null, kanRedigere: skrivbar.has(a.vehicleId) })),
   );
   const leverandorer = await tidligereVerksteder(bruker.id);
   return (

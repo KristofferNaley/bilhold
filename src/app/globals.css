@@ -125,6 +125,18 @@
     @apply block w-full rounded-lg border border-dempet bg-flate px-3 py-2.5 text-base text-tekst shadow-sm
       placeholder:text-dempet focus:border-accent focus:ring-2 focus:ring-accent/30 focus:outline-none disabled:opacity-60;
   }
+  /* Safari tegner ellers nedtrekkslister lavere enn tekstfeltene ved siden av */
+  select.input {
+    appearance: none;
+    padding-right: 2.25rem;
+    background-image:
+      linear-gradient(45deg, transparent 50%, var(--dempet) 50%), linear-gradient(-45deg, transparent 50%, var(--dempet) 50%);
+    background-position:
+      right 1.125rem center,
+      right 0.8125rem center;
+    background-size: 0.3125rem 0.3125rem;
+    background-repeat: no-repeat;
+  }
   .label {
     @apply mb-1 block text-sm font-medium text-tekst;
   }

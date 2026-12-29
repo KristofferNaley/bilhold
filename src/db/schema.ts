@@ -306,6 +306,8 @@ export const attachment = pgTable(
       .notNull()
       .references((): AnyPgColumn => vehicle.id, { onDelete: "cascade" }),
     entryId: integer("entry_id").references(() => entry.id, { onDelete: "set null" }),
+    // Polise, vilkår o.l. Slettes avtalen, blir filen liggende blant bilens dokumenter
+    forsikringsavtaleId: integer("forsikringsavtale_id").references((): AnyPgColumn => forsikringsavtale.id, { onDelete: "set null" }),
     filsti: text("filsti").notNull(), // relativ til UPLOAD_DIR, f.eks. "3/abc.jpg"
     thumbFilsti: text("thumb_filsti"),
     type: vedleggTypeEnum("type").notNull(),
@@ -320,7 +322,7 @@ export const attachment = pgTable(
     leverandor: text("leverandor"),
     opprettet: opprettet(),
   },
-  (t) => [index("attachment_vehicle_idx").on(t.vehicleId), index("attachment_entry_idx").on(t.entryId)],
+  (t) => [index("attachment_vehicle_idx").on(t.vehicleId), index("attachment_entry_idx").on(t.entryId), index("attachment_forsikringsavtale_idx").on(t.forsikringsavtaleId)],
 );
 
 export const valuation = pgTable(
