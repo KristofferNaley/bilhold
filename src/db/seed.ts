@@ -161,12 +161,6 @@ async function main() {
     // Siste bil i lista tilhører testbrukeren, resten admin
     await db.insert(vehicleMember).values({ vehicleId, userId: i === biler.length - 1 ? kompis!.id : admin.id, rolle: "eier" });
 
-    if (b.bil.kjopsdato && b.bil.startKm != null) {
-      await db.insert(odometerReading).values({ vehicleId, dato: b.bil.kjopsdato, km: b.bil.startKm, kilde: "manuell" });
-    }
-    if (b.bil.salgsdato && b.bil.sluttKm != null) {
-      await db.insert(odometerReading).values({ vehicleId, dato: b.bil.salgsdato, km: b.bil.sluttKm, kilde: "manuell" });
-    }
     for (const [dato, km] of b.avlesninger ?? []) {
       await db.insert(odometerReading).values({ vehicleId, dato, km, kilde: "manuell" });
     }

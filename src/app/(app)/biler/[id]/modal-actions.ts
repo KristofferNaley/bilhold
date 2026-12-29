@@ -1,9 +1,6 @@
 "use server";
 /** Lagring og sletting fra «Rediger bil»-modalen. All forretningslogikk ligger i tjenestelaget. */
-import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import { db } from "@/db";
-import { odometerReading } from "@/db/schema";
 import { krevBruker } from "@/lib/auth";
 import { BILFARGER } from "@/lib/kategorier";
 import { endreBil, slettBilMyk, type EndringBil } from "@/lib/tjenester";
@@ -75,15 +72,6 @@ export async function lagreBilModal(_p: SkjemaState, f: FormData): Promise<Skjem
     };
     await endreBil(bruker.id, vehicleId, data);
 
-    // Km ved salg/vraking blir også en avlesning (som sell_car/scrap_car), uten å lage duplikater
-    if (status !== "aktiv" && salgsdato && sluttKm != null) {
-      const [fins] = await db
-        .select({ id: odometerReading.id })
-        .from(odometerReading)
-        .where(and(eq(odometerReading.vehicleId, vehicleId), eq(odometerReading.dato, salgsdato), eq(odometerReading.km, sluttKm)));
-      if (!fins) await db.insert(odometerReading).values({ vehicleId, dato: salgsdato, km: sluttKm, kilde: "manuell" });
-    }
-
     revalidatePath("/", "layout");
     return { ok: "Endringene er lagret." };
   } catch (e) {
@@ -120,13 +108,6 @@ export async function avsluttBil(_p: SkjemaState, f: FormData): Promise<SkjemaSt
     if (!salgsdato) throw new s.Valideringsfeil(type === "solgt" ? "Salgsdato må fylles ut." : "Vrakdato må fylles ut.");
     if (type === "solgt" && salgspris == null) throw new s.Valideringsfeil("Salgspris må fylles ut.");
     await endreBil(bruker.id, vehicleId, { salgsdato, avslutning: type, salgspris, sluttKm, kjoper: type === "solgt" ? s.tekst(f, "kjoper") : undefined });
-    if (sluttKm != null) {
-      const [fins] = await db
-        .select({ id: odometerReading.id })
-        .from(odometerReading)
-        .where(and(eq(odometerReading.vehicleId, vehicleId), eq(odometerReading.dato, salgsdato), eq(odometerReading.km, sluttKm)));
-      if (!fins) await db.insert(odometerReading).values({ vehicleId, dato: salgsdato, km: sluttKm, kilde: "manuell" });
-    }
     revalidatePath("/", "layout");
     return { ok: type === "solgt" ? "Bilen er markert som solgt." : "Bilen er markert som vraket." };
   } catch (e) {
@@ -135,7 +116,7 @@ export async function avsluttBil(_p: SkjemaState, f: FormData): Promise<SkjemaSt
   }
 }
 
-/** «Angre salg/vraking»: gjør bilen aktiv i garasjen igjen. Salgsopplysningene tømmes; km-avlesningen ved salg beholdes. */
+/** «Angre salg/vraking»: gjør bilen aktiv i garasjen igjen. Salgsopplysningene tømmes; km ved salg beholdes som manuell avlesning. */
 export async function angreAvslutning(f: FormData): Promise<void> {
   const bruker = await krevBruker();
   const vehicleId = s.id(f);
