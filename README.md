@@ -65,6 +65,7 @@ Hver bruker har egne biler og ser bare dem. Det finnes ingen åpen registrering.
 - **Kontraktsdata:** selger, kjøper, bruktimport, tilbehør, serviceavtale og tidligere skader.
 - **Omregistreringsavgift:** eget valgfritt felt ved siden av kjøpsprisen. Avgiften teller i totalkostnaden og i kjøpsåret, men ikke i verditapet. Er den også ført som utgift, krysser du av for det, så den telles bare én gang.
 - **Reparasjonstype:** en reparasjon kan merkes med Bremser, 12V-batteri, Elektronikk, Karosseri eller Annet. Typen er valgfri, vises i listene og kan filtreres på under Kostnader. I summer og grafer er Reparasjon fortsatt én kategori.
+- **Historikk som PDF:** Eksporter historikk på bilsiden gir en PDF med bilinfo, hendelser og de valgte vedleggene bakerst. Kvitteringer for service, EU-kontroll og reparasjoner er huket av fra start, dekk og tilbehør er det ikke. Beløpskolonnen kan skjules, men notater og vedlegg kan fortsatt vise beløp.
 - **Bilparken:** tidslinje over alle eierskap og total kostnad per år, med drift og verditap fordelt jevnt over eierperioden.
 
 ## Månedlig varsel om km-stand

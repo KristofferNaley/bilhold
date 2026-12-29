@@ -12,6 +12,15 @@ export const HISTORIKK_GRUPPER: { navn: string; kategorier: Kategori[]; dokument
 /** Private avtaler som ikke hører hjemme i en historikk man gir til andre. */
 const PRIVATE: Dokumenttype[] = ["kjopekontrakt", "salgskontrakt", "forsikring"];
 
+/** Gruppene der kvitteringen dokumenterer vedlikeholdet, og derfor følger med i PDF-en uten at brukeren velger det. */
+const VIKTIGE_GRUPPER = ["Service", "EU-kontroll", "Reparasjoner"];
+
+/** Skal vedlegget være huket av fra start? `gruppe` er null for dokumenter uten egen gruppe. */
+export function vedleggSomStandard(gruppe: string | null, type: Dokumenttype | null): boolean {
+  if (type && PRIVATE.includes(type)) return false; // kan være koblet til en utgift, men inneholder navn og adresse
+  return type === "tilstandsrapport" || (gruppe != null && VIKTIGE_GRUPPER.includes(gruppe));
+}
+
 interface Oppforing {
   id: number;
   kategori: Kategori;

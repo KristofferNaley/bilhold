@@ -239,6 +239,19 @@ describe.skipIf(!url)("isolasjon mellom brukere (database)", async () => {
     expect((await hent()).status).toBe(200);
   });
 
+  it("historikk som PDF: A får 404 på Bs bil, og kan ikke ta med Bs vedlegg i sin egen", async () => {
+    const { GET } = await import("@/app/api/historikk/[id]/route");
+    const hent = (id: number) => GET(new Request(`http://test/api/historikk/${id}?vedlegg=${vedlegg}`), { params: Promise.resolve({ id: String(id) }) });
+    const sider = async (r: Response) => (await (await import("@cantoo/pdf-lib")).PDFDocument.load(await r.arrayBuffer())).getPageCount();
+    innlogget.bruker = A;
+    expect((await hent(bilB)).status).toBe(404);
+    expect(await sider(await hent(bilA))).toBe(1);
+    innlogget.bruker = B;
+    const r = await hent(bilB);
+    expect(r.headers.get("Content-Disposition")).toMatch(/^attachment; filename="Bilhold historikk - BB99999 - \d{4}-\d\d-\d\d\.pdf"/);
+    expect(await sider(r)).toBe(2);
+  });
+
   it("eksporten inneholder bare egne data", async () => {
     const { eksportData } = await import("./eksport");
     expect(JSON.stringify(await eksportData(A.id))).not.toContain(HEMMELIG);
