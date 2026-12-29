@@ -128,7 +128,6 @@ export const vehicle = pgTable(
   {
     id: serial("id").primaryKey(),
     regnr: text("regnr").notNull(),
-    understellsnummer: text("understellsnummer"),
     merke: text("merke").notNull(),
     modell: text("modell").notNull(),
     aarsmodell: integer("aarsmodell"),
@@ -158,6 +157,7 @@ export const vehicle = pgTable(
     // Bildets fokuspunkt i prosent (50/50 = midten). Brukes som object-position, så vertikale bilder kan vises uten å kappe bilen.
     hovedbildeFokusX: smallint("hovedbilde_fokus_x").notNull().default(50),
     hovedbildeFokusY: smallint("hovedbilde_fokus_y").notNull().default(50),
+    // Understellsnummer. Fylles fra SVV når det mangler; feltKilder.vin er "svv" når verdien kom derfra
     vin: text("vin"),
     // Visning og bruk
     kallenavn: text("kallenavn"),

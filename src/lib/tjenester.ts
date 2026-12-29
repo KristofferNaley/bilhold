@@ -16,7 +16,7 @@ import { opprettOppforing, synkKmFraOppforing } from "@/db/queries";
 import { Valideringsfeil } from "./skjema";
 import { slaaOppRegnr } from "./svv/client";
 import { feilmelding } from "./svv/errors";
-import { erGyldigRegnr, normaliserRegnr } from "./svv/extract";
+import { brukVinFraSvv, erGyldigRegnr, normaliserRegnr } from "./svv/extract";
 import { erEuKontroll } from "./reminders";
 
 export { Valideringsfeil };
@@ -250,6 +250,12 @@ export function liknerNavn(a: string, b: string): boolean {
   return !x || !y || x.includes(y) || y.includes(x);
 }
 
+/** Understellsnummer og kilde fra et SVV-oppslag, eller ingenting når brukerens eget nummer skal beholdes. */
+export function vinFraSvv(bil: Pick<Vehicle, "vin" | "feltKilder">, fraSvv: string | null): Partial<Pick<Vehicle, "vin" | "feltKilder">> {
+  if (!fraSvv || !brukVinFraSvv(bil.vin, bil.feltKilder.vin?.kilde)) return {};
+  return { vin: fraSvv.toUpperCase(), feltKilder: { ...bil.feltKilder, vin: { kilde: "svv", tidspunkt: new Date().toISOString() } } };
+}
+
 /** Oppretter bil. Med hentFraSvv fylles tomme felt fra Statens vegvesen og hele svaret lagres. */
 export async function opprettBil(userId: number, b: NyBil): Promise<{ bil: Vehicle; svvMelding: string | null }> {
   const regnr = normaliserRegnr(b.regnr);
@@ -271,7 +277,7 @@ export async function opprettBil(userId: number, b: NyBil): Promise<{ bil: Vehic
         svvHentet: new Date(),
         euFrist: r.uttrekk.euFrist,
         euSistGodkjent: r.uttrekk.euSistGodkjent,
-        understellsnummer: r.uttrekk.understellsnummer,
+        ...vinFraSvv({ vin: b.vin ?? null, feltKilder: b.feltKilder ?? {} }, r.uttrekk.understellsnummer),
         svvStatus: r.uttrekk.registreringsstatus,
         svvAvregistrert: r.uttrekk.avregistrertDato,
       };
@@ -509,7 +515,10 @@ export async function endreBil(userId: number, vehicleId: number, e: EndringBil)
     data.regnr = r;
   }
   if (data.merke === null || data.modell === null) throw new Valideringsfeil("Merke og modell kan ikke være tomme.");
-  if (e.vin != null && e.vin.trim() && !/^[A-HJ-NPR-Z0-9]{11,17}$/i.test(e.vin.trim())) throw new Valideringsfeil("Understellsnummer (VIN) er normalt 17 tegn med bokstaver og tall (ikke I, O, Q).");
+  // Eldre biler kan ha kortere nummer. Kommer det fra SVV, eller er det uendret, skal det ikke stoppe lagringen.
+  const vinKilde = (e.feltKilder?.vin ?? gammel.feltKilder.vin)?.kilde;
+  const nyttEgetVin = vinKilde !== "svv" && e.vin?.trim().toUpperCase() !== gammel.vin?.toUpperCase();
+  if (nyttEgetVin && e.vin?.trim() && !/^[A-HJ-NPR-Z0-9]{11,17}$/i.test(e.vin.trim())) throw new Valideringsfeil("Understellsnummer (VIN) er normalt 17 tegn med bokstaver og tall (ikke I, O, Q).");
   if (typeof data.vin === "string") data.vin = data.vin.toUpperCase();
   for (const [v, l] of [[e.hovedbildeFokusX, "X"], [e.hovedbildeFokusY, "Y"]] as const) if (v !== undefined && !(Number.isInteger(v) && v >= 0 && v <= 100)) throw new Valideringsfeil(`Bildets fokuspunkt ${l} må være 0–100.`);
   if (e.farge != null && !BILFARGER.some((f) => f.id === e.farge)) throw new Valideringsfeil("Ukjent bilfarge. Velg en av de seks.");
