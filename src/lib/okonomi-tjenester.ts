@@ -1,11 +1,11 @@
 import "server-only";
 /**
- * Tjenester for budsjett, gjentakende poster, lading, kandidater og importlogg.
+ * Tjenester for gjentakende poster, lading, kandidater og importlogg.
  * Brukes av både skjemaene i appen og MCP-verktøyene, så reglene finnes ett sted.
  */
-import { and, asc, desc, eq, isNull } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { budsjett, entry, gjentakendePost, importLogg, kandidat, type Entry, type Kategori } from "@/db/schema";
+import { entry, gjentakendePost, importLogg, kandidat, type Entry, type Kategori } from "@/db/schema";
 import { BETALINGSFREKVENSER, KATEGORI_GRUPPE, LADESTEDER, type Betalingsfrekvens, type Ladested } from "./kategorier";
 import { krevBil } from "./tilgang";
 import { Valideringsfeil } from "./skjema";
@@ -18,34 +18,6 @@ const dato = (d: string, l: string) => {
   if (!ISO.test(d) || Number.isNaN(Date.parse(d))) throw new Valideringsfeil(`${l} må være ÅÅÅÅ-MM-DD.`);
   return d;
 };
-
-// --- Budsjett ---
-
-export type BudsjettType = "hendelse" | "lopende" | null;
-
-/** Setter budsjett for bil og år (samlet, eller per kostnadstype). `belop` null fjerner det. Beløp i øre. */
-export async function settBudsjett(userId: number, vehicleId: number, aar: number, type: BudsjettType, belop: number | null) {
-  await krevBil(userId, vehicleId, "skriv");
-  if (!Number.isInteger(aar) || aar < 2000 || aar > 2100) throw new Valideringsfeil("Ugyldig år.");
-  const treff = and(eq(budsjett.vehicleId, vehicleId), eq(budsjett.aar, aar), type ? eq(budsjett.type, type) : isNull(budsjett.type));
-  if (belop == null) {
-    await db.delete(budsjett).where(treff);
-    return null;
-  }
-  if (belop < 0) throw new Valideringsfeil("Budsjettet kan ikke være negativt.");
-  const [fins] = await db.select().from(budsjett).where(treff);
-  if (fins) {
-    const [r] = await db.update(budsjett).set({ belop }).where(eq(budsjett.id, fins.id)).returning();
-    return r!;
-  }
-  const [r] = await db.insert(budsjett).values({ vehicleId, aar, type, belop }).returning();
-  return r!;
-}
-
-export async function hentBudsjetter(userId: number, vehicleId: number) {
-  await krevBil(userId, vehicleId, "les");
-  return db.select().from(budsjett).where(eq(budsjett.vehicleId, vehicleId)).orderBy(desc(budsjett.aar));
-}
 
 // --- Gjentakende poster ---
 

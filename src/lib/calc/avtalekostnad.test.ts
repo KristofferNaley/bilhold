@@ -1,16 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { avtaleKostnad, dekketTil, foersteUdekkede } from "./avtalekostnad";
+import { avtaleTrekk, dekketTil, foersteUdekkede } from "./avtalekostnad";
 
 const pris = { premie: 1_200_000, betaling: "maanedlig", tfaBelop: null, tfaFrekvens: null, tfaIPremien: true } as const;
 
-describe("avtaleKostnad", () => {
-  it("er bare premien når avgiften ikke er oppgitt", () => expect(avtaleKostnad(pris)).toEqual({ forsikring: 100_000, avgift: 0 }));
-  it("trekker avgiften fra premien når den er med, så summen er det som betales", () => {
-    expect(avtaleKostnad({ ...pris, tfaBelop: 30_000, tfaFrekvens: "maanedlig" })).toEqual({ forsikring: 70_000, avgift: 30_000 });
-    expect(avtaleKostnad({ ...pris, tfaBelop: 360_000, tfaFrekvens: "aarlig" })).toEqual({ forsikring: 70_000, avgift: 30_000 });
+describe("avtaleTrekk", () => {
+  it("er bare premien når avgiften ikke er oppgitt eller er med i premien", () => {
+    expect(avtaleTrekk(pris)).toBe(100_000);
+    expect(avtaleTrekk({ ...pris, tfaBelop: 30_000, tfaFrekvens: "maanedlig" })).toBe(100_000);
   });
-  it("legger avgiften til når den kommer i tillegg", () => {
-    expect(avtaleKostnad({ ...pris, betaling: "aarlig", tfaBelop: 30_000, tfaFrekvens: "maanedlig", tfaIPremien: false })).toEqual({ forsikring: 1_200_000, avgift: 360_000 });
+  it("er premie og avgift samlet når avgiften kommer i tillegg", () => {
+    expect(avtaleTrekk({ ...pris, tfaBelop: 30_000, tfaFrekvens: "maanedlig", tfaIPremien: false })).toBe(130_000);
+    expect(avtaleTrekk({ ...pris, tfaBelop: 360_000, tfaFrekvens: "aarlig", tfaIPremien: false })).toBe(130_000);
+    expect(avtaleTrekk({ ...pris, betaling: "aarlig", tfaBelop: 30_000, tfaFrekvens: "maanedlig", tfaIPremien: false })).toBe(1_560_000);
   });
 });
 

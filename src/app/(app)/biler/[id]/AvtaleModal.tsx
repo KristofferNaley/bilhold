@@ -132,7 +132,7 @@ export function AvtaleModal({ vehicleId, avtale, lopende }: { vehicleId: number;
               <input type="checkbox" name="tfa_i_premien" value="1" defaultChecked={avtale?.tfaIPremien ?? true} className="mt-0.5 h-4 w-4" />
               <span>
                 <span className="font-medium">Avgiften er med i premien</span>
-                <span className="block text-dempet">Da vises den som egen post uten at totalen øker. Fjern haken hvis den kommer i tillegg.</span>
+                <span className="block text-dempet">Fjern haken hvis den kommer i tillegg, så legges den til hvert trekk.</span>
               </span>
             </label>
           </fieldset>

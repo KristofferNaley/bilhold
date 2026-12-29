@@ -3,9 +3,9 @@ import "server-only";
  * Forsikringsavtaler per bil. Brukes av både skjemaet i appen og MCP-verktøyene.
  * Regelen er at periodene aldri overlapper: en ny avtale avslutter den løpende dagen før den selv starter.
  */
-import { and, eq, isNull, notExists } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
-import { attachment, entry, forsikringsavtale, gjentakendePost, vehicle, type Forsikringsavtale } from "@/db/schema";
+import { entry, forsikringsavtale, gjentakendePost, vehicle, type Forsikringsavtale } from "@/db/schema";
 import { BETALINGSFREKVENSER, type Betalingsfrekvens } from "./kategorier";
 import { gjeldendeAvtale, fornyelseFor, sorterAvtaler } from "./calc/avtaler";
 import { nesteFornyelse } from "./calc/forsikring";
@@ -13,7 +13,7 @@ import { dato as visDato } from "./format";
 import { iDag, leggTilDager, leggTilMnd } from "./dato";
 import { genererGjentakende } from "./gjentakende-jobb";
 import { MND_PER_PERIODE } from "./gjentakende";
-import { avtaleKostnad, dekketTil, foersteUdekkede } from "./calc/avtalekostnad";
+import { avgiftITillegg, avtaleTrekk, dekketTil, foersteUdekkede } from "./calc/avtalekostnad";
 import { krevBil } from "./tilgang";
 import { Valideringsfeil } from "./skjema";
 
@@ -179,92 +179,57 @@ export async function slettAvtale(userId: number, vehicleId: number, avtaleId: n
   });
 }
 
-const POSTNAVN = { forsikring: "Forsikring", aarsavgift: "Trafikkforsikringsavgift" } as const;
-type Avtalekategori = keyof typeof POSTNAVN;
 const kanKostnadsfores = (a: Forsikringsavtale) => !!a.premie && !!a.betaling && !!fornyelseFor(a);
 
-/** Første trekk som ikke allerede er dekket av en utgift brukeren har ført selv i samme kategori. */
-async function startUtenDobbeltforing(tx: Tx, a: Forsikringsavtale, kategori: Avtalekategori, start: string) {
+/** Første trekk som ikke allerede er dekket av en forsikring brukeren har ført selv. */
+async function startUtenDobbeltforing(tx: Tx, a: Forsikringsavtale, start: string) {
   const manuelle = await tx
     .select({ dato: entry.dato, datoPresisjon: entry.datoPresisjon })
     .from(entry)
-    .where(and(eq(entry.vehicleId, a.vehicleId), eq(entry.kategori, kategori), isNull(entry.gjentakendePostId)));
+    .where(and(eq(entry.vehicleId, a.vehicleId), eq(entry.kategori, "forsikring"), isNull(entry.gjentakendePostId)));
   return foersteUdekkede(start, a.betaling!, dekketTil(manuelle, start, a.tilDato));
 }
 
 /**
- * Fører avtalen som fast kostnad: én post for forsikringen og én for trafikkforsikringsavgiften når den er oppgitt.
+ * Fører avtalen som én fast kostnad: premien og trafikkforsikringsavgiften samlet, slik de betales.
  * Kostnaden løper fra avtalens start. Trekk brukeren allerede har ført selv, hoppes over.
  *
- * Endres premien, gjelder det bare kommende trekk. Endres avgiften, fordeles også tidligere trekk på nytt, siden avgiften
- * da bare var ukjent. Oppføringer brukeren har endret beløpet på, røres ikke. `gammel` er avtalen slik den var før endringen.
+ * Endres premien, gjelder det bare kommende trekk. Endres bare avgiften, rettes også tidligere trekk, siden avgiften da
+ * bare var ukjent. Oppføringer brukeren har endret beløpet på, røres ikke. `gammel` er avtalen slik den var før endringen.
  */
-export async function settAvtaleSomFastKostnad(userId: number, vehicleId: number, avtaleId: number, idag: string = iDag(), gammel?: Pick<Forsikringsavtale, "tfaIPremien">) {
+export async function settAvtaleSomFastKostnad(userId: number, vehicleId: number, avtaleId: number, idag: string = iDag(), gammel?: Forsikringsavtale) {
   await krevBil(userId, vehicleId, "skriv");
   const ny = await db.transaction(async (tx) => {
     const a = (await laasOgHent(tx, vehicleId)).find((x) => x.id === avtaleId);
     if (!a) throw new Valideringsfeil("Fant ikke forsikringsavtalen.");
     const fornyelse = fornyelseFor(a);
     if (!a.premie || !a.betaling || !fornyelse) throw new Valideringsfeil("For å legge premien inn som fast kostnad må premie, betalingsfrekvens og fornyelsesdato være fylt ut.");
-    const { forsikring: nyForsikring, avgift: nyAvgift } = avtaleKostnad({ ...a, premie: a.premie, betaling: a.betaling });
-    const poster = await tx.select().from(gjentakendePost).where(eq(gjentakendePost.forsikringsavtaleId, avtaleId));
-    const forsikring = poster.find((p) => p.kategori === "forsikring");
-    const avgift = poster.find((p) => p.kategori === "aarsavgift");
+    const betaling = a.betaling;
+    const [post] = await tx.select().from(gjentakendePost).where(eq(gjentakendePost.forsikringsavtaleId, avtaleId));
 
     let startDato: string;
-    if (!forsikring?.genertTil) startDato = await startUtenDobbeltforing(tx, a, "forsikring", a.fraDato ?? nesteFornyelse(fornyelse, idag));
-    else if (forsikring.frekvens === a.betaling) startDato = forsikring.startDato;
-    else startDato = leggTilMnd(forsikring.genertTil, MND_PER_PERIODE[forsikring.frekvens]);
-    const nyRytme = !forsikring?.genertTil || forsikring.frekvens !== a.betaling;
+    if (!post?.genertTil) startDato = await startUtenDobbeltforing(tx, a, a.fraDato ?? nesteFornyelse(fornyelse, idag));
+    else if (post.frekvens === betaling) startDato = post.startDato;
+    else startDato = leggTilMnd(post.genertTil, MND_PER_PERIODE[post.frekvens]);
+    const nyRytme = post?.frekvens !== betaling;
 
-    const felles = (start: string) => ({ frekvens: a.betaling!, startDato: start, sluttDato: a.tilDato, aktiv: !a.tilDato || a.tilDato >= start });
-    const lagre = async (kategori: Avtalekategori, fins: typeof forsikring, data: Partial<typeof gjentakendePost.$inferInsert> & ReturnType<typeof felles> & { belop: number }) => {
-      const beskrivelse = a.selskap ? `${POSTNAVN[kategori]} ${a.selskap}` : POSTNAVN[kategori];
-      if (fins) return (await tx.update(gjentakendePost).set({ ...data, beskrivelse }).where(eq(gjentakendePost.id, fins.id)).returning())[0]!;
-      return (await tx.insert(gjentakendePost).values({ ...data, beskrivelse, vehicleId, kategori, erForsikring: true, forsikringsavtaleId: avtaleId }).returning())[0]!;
+    const endring = gammel && gammel.premie === a.premie ? avgiftITillegg({ ...a, betaling }) - avgiftITillegg({ ...gammel, betaling }) : 0;
+    if (post && !nyRytme && endring !== 0) {
+      await tx.update(entry).set({ belop: post.belop + endring }).where(and(eq(entry.gjentakendePostId, post.id), eq(entry.belop, post.belop)));
+    }
+
+    const data = {
+      beskrivelse: a.selskap ? `Forsikring ${a.selskap}` : "Forsikring",
+      belop: avtaleTrekk({ ...a, premie: a.premie, betaling }),
+      frekvens: betaling,
+      startDato,
+      sluttDato: a.tilDato,
+      aktiv: !a.tilDato || a.tilDato >= startDato,
+      ...(nyRytme ? { genertTil: null } : {}),
     };
-
-    // Tidligere trekk med uendret beløp fordeles på nytt når avgiften er endret. Bare i samme rytme, ellers passer ikke beløpene.
-    let fordelt: string[] = [];
-    if (forsikring && !nyRytme) {
-      const haddeIPremien = !!avgift && (gammel ?? a).tfaIPremien;
-      const trukket = forsikring.belop + (haddeIPremien ? avgift.belop : 0);
-      const riktig = trukket - (a.tfaIPremien ? nyAvgift : 0);
-      if (riktig > 0) {
-        const rader = await tx
-          .update(entry)
-          .set({ belop: riktig })
-          .where(and(eq(entry.gjentakendePostId, forsikring.id), eq(entry.belop, forsikring.belop)))
-          .returning({ periode: entry.gjentakendePeriode });
-        fordelt = rader.map((r) => r.periode!).sort();
-      }
-    }
-    await lagre("forsikring", forsikring, { belop: nyForsikring, ...felles(startDato), ...(nyRytme ? { genertTil: null } : {}) });
-
-    if (nyAvgift > 0) {
-      if (avgift && !nyRytme) await tx.update(entry).set({ belop: nyAvgift }).where(and(eq(entry.gjentakendePostId, avgift.id), eq(entry.belop, avgift.belop)));
-      // Er avgiften del av premien, følger den forsikringstrekkene. Ellers kan brukeren ha ført den selv.
-      const start = a.tfaIPremien ? startDato : await startUtenDobbeltforing(tx, a, "aarsavgift", startDato);
-      const p = await lagre("aarsavgift", avgift, { belop: nyAvgift, ...felles(start), ...(nyRytme ? { genertTil: null } : { genertTil: forsikring!.genertTil }) });
-      // En avgift i tillegg til premien gjelder også trekk der brukeren har endret forsikringsbeløpet
-      const trekk = avgift || nyRytme || a.tfaIPremien
-        ? fordelt
-        : (await tx.select({ periode: entry.gjentakendePeriode }).from(entry).where(eq(entry.gjentakendePostId, forsikring!.id))).map((r) => r.periode!);
-      const mangler = avgift ? [] : trekk.filter((periode) => periode >= start);
-      if (mangler.length) {
-        await tx
-          .insert(entry)
-          .values(mangler.map((periode) => ({ vehicleId, dato: periode, kategori: "aarsavgift" as const, belop: nyAvgift, notat: p.beskrivelse, kilde: "gjentakende", gjentakendePostId: p.id, gjentakendePeriode: periode })))
-          .onConflictDoNothing();
-      }
-    } else if (avgift) {
-      // Avgiften er fjernet fra avtalen: ta bort trekkene den laget, men ikke de som er endret eller har kvittering
-      await tx.delete(entry).where(
-        and(eq(entry.gjentakendePostId, avgift.id), eq(entry.belop, avgift.belop), notExists(tx.select({ id: attachment.id }).from(attachment).where(eq(attachment.entryId, entry.id)))),
-      );
-      await tx.delete(gjentakendePost).where(eq(gjentakendePost.id, avgift.id));
-    }
-    return !forsikring;
+    if (post) await tx.update(gjentakendePost).set(data).where(eq(gjentakendePost.id, post.id));
+    else await tx.insert(gjentakendePost).values({ ...data, vehicleId, kategori: "forsikring", erForsikring: true, forsikringsavtaleId: avtaleId });
+    return !post;
   });
   await genererGjentakende(idag);
   return { ny };
@@ -289,7 +254,7 @@ export async function lagreAvtaleMedKostnad(userId: number, vehicleId: number, a
   return a;
 }
 
-/** Setter avtalens faste kostnader på pause. */
+/** Setter avtalens faste kostnad på pause. */
 export async function pauseFastKostnad(userId: number, vehicleId: number, avtaleId: number) {
   await krevBil(userId, vehicleId, "skriv");
   await db.update(gjentakendePost).set({ aktiv: false }).where(and(eq(gjentakendePost.forsikringsavtaleId, avtaleId), eq(gjentakendePost.vehicleId, vehicleId)));

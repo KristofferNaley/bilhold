@@ -10,6 +10,9 @@ import { Handlingsliste } from "@/components/forside/Handlingsliste";
 
 export const dynamic = "force-dynamic";
 
+/** Holder til seks måneder med to faste kostnader; resten står bare i summen */
+const FASTE_VIST = 8;
+
 export default async function Garasjen() {
   const idag = iDag();
   const bruker = await krevBruker();
@@ -38,43 +41,6 @@ export default async function Garasjen() {
         <Handlingsliste punkter={f.punkter} />
 
         <div className="space-y-6">
-          <section className="card space-y-3" aria-labelledby="budsjett-tittel">
-            <h2 id="budsjett-tittel" className="h2">
-              Budsjett {idag.slice(0, 4)}
-            </h2>
-            {f.budsjettKort ? (
-              <>
-                <div className="flex items-baseline justify-between text-sm">
-                  <span className="text-lg font-semibold tabular-nums">{kr(f.budsjettKort.brukt)}</span>
-                  <span className="text-dempet">av {kr(f.budsjettKort.budsjett)}</span>
-                </div>
-                <div
-                  role="progressbar"
-                  aria-label="Budsjett brukt"
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={Math.min(100, Math.round(f.budsjettKort.andel * 100))}
-                  className="h-2.5 overflow-hidden rounded-full bg-kant"
-                >
-                  <div
-                    className={`h-full rounded-full ${f.budsjettKort.nivaa === "over" ? "bg-feil" : f.budsjettKort.nivaa === "naer" ? "bg-advarsel" : "bg-accent"}`}
-                    style={{ width: `${Math.min(100, f.budsjettKort.andel * 100)}%` }}
-                  />
-                </div>
-                <div className="text-xs text-dempet">{Math.round(f.budsjettKort.andel * 100)} % brukt</div>
-              </>
-            ) : (
-              <p className="text-sm text-dempet">
-                Ikke satt for {idag.slice(0, 4)}.{" "}
-                {f.naa && (
-                  <Link href={`/biler/${f.naa.bil.id}?fane=kostnader#budsjett`} className="lenke">
-                    Sett budsjett
-                  </Link>
-                )}
-              </p>
-            )}
-          </section>
-
           <section className="card space-y-3" aria-labelledby="faste-tittel">
             <div className="flex items-baseline justify-between">
               <h2 id="faste-tittel" className="h2">
@@ -89,7 +55,7 @@ export default async function Garasjen() {
             ) : (
               <>
                 <ul className="divide-y divide-kant text-sm">
-                  {f.faste.slice(0, 6).map((x) => (
+                  {f.faste.slice(0, FASTE_VIST).map((x) => (
                     <li key={`${x.postId}-${x.dato}`} className="flex items-center justify-between gap-3 py-2">
                       <span className="min-w-0 truncate">
                         <span className="text-dempet tabular-nums">{dato(x.dato).slice(0, 5)}</span> {x.beskrivelse}
@@ -99,7 +65,10 @@ export default async function Garasjen() {
                   ))}
                 </ul>
                 <div className="flex justify-between border-t border-kant pt-2 text-sm font-medium">
-                  <span>{f.faste.length} betalinger</span>
+                  <span>
+                    {f.faste.length} {f.faste.length === 1 ? "betaling" : "betalinger"}
+                    {f.faste.length > FASTE_VIST && <span className="font-normal text-dempet"> · {f.faste.length - FASTE_VIST} til vises ikke</span>}
+                  </span>
                   <span className="tabular-nums">{kr(fasteSum)}</span>
                 </div>
               </>

@@ -148,6 +148,20 @@
       "when": 1798488057583,
       "tag": "0020_trafikkforsikringsavgift",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798582548221,
+      "tag": "0021_forsikring_en_linje",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798582563207,
+      "tag": "0022_fjern_budsjett",
+      "breakpoints": true
     }
   ]
 }
