@@ -25,7 +25,8 @@ import { krevBruker } from "@/lib/auth";
 import { hentBudsjetter, poster as hentPoster } from "@/lib/okonomi-tjenester";
 import { oreTilInput } from "@/lib/skjema";
 import { BilFaner, lesBilFane } from "@/components/bil/Faner";
-import { ForsikringKort } from "@/components/bil/ForsikringKort";
+import { ForsikringKort, GrenseRaad, Grensebruk } from "@/components/bil/ForsikringKort";
+import { KmMaaneder } from "@/components/bil/KmMaaneder";
 import { KmTabell } from "@/components/bil/KmTabell";
 import { BudsjettKort } from "@/components/bil/BudsjettKort";
 import { KostnaderFane, lesKostnadFilter } from "@/components/bil/KostnaderFane";
@@ -444,7 +445,16 @@ export default async function BilSide({ params, searchParams }: PageProps<"/bile
             {skriv ? <KmSkjema vehicleId={bil.id} idag={idag} /> : <p className="text-sm muted">Du har bare lesetilgang.</p>}
             <p className="text-xs text-dempet">Km-stand kan ikke være lavere enn forrige avlesning på eller før samme dato.</p>
           </section>
-          <ForsikringKort bilId={bil.id} avtaler={avtaler} avlesninger={kmAvl} idag={idag} kanRedigere={skriv} />
+          <KmMaaneder avlesninger={d.kmPunkter} sluttDato={sluttDato} kmGrense={aktiv ? (gjeldende?.avtale.kmGrense ?? null) : null} />
+          {aktiv && (
+            <section className="card space-y-3" aria-labelledby="km-grense">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 id="km-grense" className="h2">Mot forsikringen</h2>
+                <Link href={faneHref("forsikring")} scroll={false} className="lenke text-sm">Se forsikringen</Link>
+              </div>
+              {gjeldende ? <Grensebruk a={gjeldende} avlesninger={kmAvl} idag={idag} /> : <p className="text-sm text-dempet">Ingen forsikringsavtale gjelder i dag. Med en avtale vises km-grensen her.</p>}
+            </section>
+          )}
           <section className="card space-y-3" aria-labelledby="avlesninger-tittel">
             <div className="flex items-baseline justify-between gap-2">
               <h2 id="avlesninger-tittel" className="h2">Avlesninger</h2>
@@ -452,6 +462,13 @@ export default async function BilSide({ params, searchParams }: PageProps<"/bile
             </div>
             <KmTabell avlesninger={d.avlesninger} vehicleId={bil.id} skriv={skriv} />
           </section>
+        </div>
+      )}
+
+      {fane === "forsikring" && (
+        <div className="space-y-6">
+          <ForsikringKort bilId={bil.id} avtaler={avtaler} avlesninger={kmAvl} idag={idag} kanRedigere={skriv} />
+          {aktiv && d.kmEstimat && <GrenseRaad bilId={bil.id} estimat={d.kmEstimat} grense={gjeldende?.avtale.kmGrense ?? null} />}
         </div>
       )}
 

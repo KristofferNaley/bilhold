@@ -1226,7 +1226,7 @@ export function lagMcpServer(baseUrl: string, userId: number): McpServer {
         const r = await lagreAvtaleMedKostnad(userId, bil.id, a.insurance_id ?? null, data);
         t.oppdaterSider(bil.id);
         const d = (await hentBil(bil.id, userId))!;
-        return ok({ lagret: true, car_id: bil.id, insurance_id: r.id, forsikringsavtaler: avtalerMedKm(d.avtaler, d.avlesninger, iDag()).map(avtaleUt), lenke: lenke(`/biler/${bil.id}?fane=km`) });
+        return ok({ lagret: true, car_id: bil.id, insurance_id: r.id, forsikringsavtaler: avtalerMedKm(d.avtaler, d.avlesninger, iDag()).map(avtaleUt), lenke: lenke(`/biler/${bil.id}?fane=forsikring`) });
       }),
   );
 

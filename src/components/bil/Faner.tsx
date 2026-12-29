@@ -3,7 +3,8 @@ import Link from "next/link";
 export const BIL_FANER = [
   { id: "oversikt", tekst: "Oversikt" },
   { id: "kostnader", tekst: "Kostnader" },
-  { id: "km", tekst: "Km og forsikring" },
+  { id: "km", tekst: "Kjørelengde" },
+  { id: "forsikring", tekst: "Forsikring" },
   { id: "dokumenter", tekst: "Dokumenter" },
   { id: "bilder", tekst: "Bilder" },
 ] as const;
