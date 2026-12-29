@@ -31,7 +31,7 @@ export default async function DokumenterSide() {
     <div className="space-y-4">
       <h1 className="text-2xl font-semibold">Dokumenter</h1>
       <section className="card space-y-3">
-        <p className="text-sm text-dempet">Alle dokumenter på tvers av bilene dine. Åpne et dokument for å lese det, endre opplysningene eller laste det ned. Last opp nye på bilens dokumentfane.</p>
+        <p className="text-sm text-dempet">Alle dokumenter på tvers av bilene dine. Trykk på en rad for å lese dokumentet, endre opplysningene eller laste det ned. Last opp nye på bilens dokumentfane.</p>
         <DokumentGalleri dokumenter={rader} leverandorer={leverandorer} />
       </section>
     </div>

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Ikon } from "./Ikon";
 import { DOKUMENTTYPER } from "@/lib/kategorier";
-import { DOKUMENTTYPE_NAVN, dato as datoTekst, km as kmTekst } from "@/lib/format";
+import { DOKUMENTTYPE_NAVN, dato as datoTekst, km as kmTekst, kr } from "@/lib/format";
 import { dokumentNavn } from "@/lib/dokumentnavn";
 import { TOMT_FILTER, filtrer, leverandorNokkel, type Dokumentfilter } from "@/lib/dokumentfilter";
 import { lagreDokumentAction, slettVedlegg } from "@/app/(app)/biler/[id]/actions";
@@ -14,7 +14,7 @@ export type { DokumentRad };
 const kb = (n: number) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(n / 1024))} kB`);
 const typeNavn = (t: string | null) => (t ? (DOKUMENTTYPE_NAVN as Record<string, string>)[t] ?? t : "Uten type");
 
-/** Dokumenter som kort med forhåndsvisning. Trykk på et kort for å lese det i appen, endre type, laste ned eller slette. */
+/** Dokumenter som liste med kolonner. Trykk på en rad for å lese dokumentet i appen, endre opplysninger, laste ned eller slette. */
 export function DokumentGalleri({ dokumenter, leverandorer }: { dokumenter: DokumentRad[]; leverandorer: string[] }) {
   const [filter, setFilter] = useState<Dokumentfilter>(TOMT_FILTER);
   const [aapen, setAapen] = useState<number | null>(null);
@@ -77,31 +77,7 @@ export function DokumentGalleri({ dokumenter, leverandorer }: { dokumenter: Doku
         </div>
       )}
       {synlige.length === 0 && <p role="status" className="py-6 text-center text-sm text-dempet">Ingen dokumenter passer filtrene.</p>}
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-        {synlige.map((d) => (
-          <li key={d.id}>
-            <button type="button" onClick={() => setAapen(d.id)} className="group flex h-full w-full flex-col overflow-hidden rounded-xl border border-kant bg-flate text-left transition hover:border-kant-sterk hover:shadow-md focus-visible:outline-2">
-              <div className="relative aspect-[4/3] w-full overflow-hidden bg-kant/60">
-                {d.filtype === "bilde" ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={`/api/filer/${d.id}?thumb=1`} alt="" loading="lazy" className="h-full w-full object-cover transition group-hover:scale-[1.03]" />
-                ) : (
-                  <div className="flex h-full flex-col items-center justify-center gap-2 text-dempet">
-                    <Ikon navn="dokumenter" storrelse={36} />
-                    <span className="rounded bg-flate px-1.5 py-0.5 text-[10px] font-semibold tracking-wider">PDF</span>
-                  </div>
-                )}
-              </div>
-              <div className="space-y-0.5 p-3">
-                <div className="truncate text-sm font-medium" title={d.navn}>{d.navn}</div>
-                <div className="truncate text-xs text-dempet">{typeNavn(d.dokumenttype)} · {d.dokumentDato ? datoTekst(d.dokumentDato) : <span className="text-advarsel">mangler dato</span>}</div>
-                {(d.leverandor || d.km != null) && <div className="truncate text-xs text-dempet">{[d.leverandor, d.km != null ? kmTekst(d.km) : null].filter(Boolean).join(" · ")}</div>}
-                {d.kobling && <div className="truncate text-xs text-accent-lenke">{d.kobling.tekst}</div>}
-              </div>
-            </button>
-          </li>
-        ))}
-      </ul>
+      {synlige.length > 0 && <Tabell rader={synlige} visBil={biler.length > 1} aapne={setAapen} />}
       {idx >= 0 && (
         <Visning
           key={synlige[idx]!.id}
@@ -115,6 +91,69 @@ export function DokumentGalleri({ dokumenter, leverandorer }: { dokumenter: Doku
     </div>
   );
 }
+
+/** Smal plass: dato, type med detaljene under, og utgift. Bred plass: én kolonne per opplysning. Styres av bredden på listen, ikke skjermen. */
+function Tabell({ rader, visBil, aapne }: { rader: DokumentRad[]; visBil: boolean; aapne: (id: number) => void }) {
+  const bred = "hidden @4xl:table-cell";
+  const th = "py-2 pr-4 font-medium";
+  const td = "py-2.5 pr-4 align-top";
+  return (
+    <div className="@container">
+      <table className="w-full text-sm">
+        <caption className="sr-only">Dokumenter</caption>
+        <thead>
+          <tr className="border-b border-kant text-left text-xs text-dempet">
+            <th scope="col" className={th}>Dato</th>
+            <th scope="col" className={th}>Type</th>
+            <th scope="col" className={`${th} ${bred}`}>Dokument</th>
+            <th scope="col" className={`${th} ${bred}`}>Leverandør</th>
+            {visBil && <th scope="col" className={`${th} ${bred}`}>Bil</th>}
+            <th scope="col" className={`${th} ${bred} text-right`}>Km-stand</th>
+            <th scope="col" className="py-2 text-right font-medium">Utgift</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-kant">
+          {rader.map((d) => (
+            <tr key={d.id} onClick={() => aapne(d.id)} className="cursor-pointer hover:bg-kant/30">
+              <td className={`${td} whitespace-nowrap tabular-nums`}>{d.dokumentDato ? datoTekst(d.dokumentDato) : <span className="text-advarsel">Mangler</span>}</td>
+              <td className={`${td} w-full max-w-0 @4xl:w-auto @4xl:max-w-none @4xl:whitespace-nowrap`}>
+                {/* Klikket bobler til raden. Knappen gjør raden tilgjengelig fra tastatur og skjermleser. */}
+                <button type="button" aria-label={`Åpne ${d.navn}`} className="max-w-full cursor-pointer truncate text-left font-medium">{typeNavn(d.dokumenttype)}</button>
+                <div className="space-y-0.5 text-xs text-dempet @4xl:hidden">
+                  {(d.tittel || !d.dokumenttype) && <div className="truncate">{d.tittel ?? d.originalnavn}</div>}
+                  {d.leverandor && <div className="truncate">{d.leverandor}</div>}
+                  {(visBil || d.km != null) && <div className="truncate">{[visBil ? d.regnr : null, d.km != null ? kmTekst(d.km) : null].filter(Boolean).join(" · ")}</div>}
+                </div>
+              </td>
+              <td className={`${td} ${bred} w-full max-w-0`}>
+                <div className="truncate" title={d.tittel ?? d.originalnavn}>{d.tittel ?? d.originalnavn}</div>
+                <div className="text-xs text-dempet">{d.filtype === "pdf" ? "PDF" : "Bilde"} · {kb(d.storrelse)}</div>
+              </td>
+              <td className={`${td} ${bred}`}>{d.leverandor ? <div className="max-w-52 truncate" title={d.leverandor}>{d.leverandor}</div> : <Tom />}</td>
+              {visBil && (
+                <td className={`${td} ${bred} whitespace-nowrap`}>
+                  {d.regnr}
+                  {d.bil && <div className="max-w-36 truncate text-xs text-dempet" title={d.bil.navn}>{d.bil.navn}</div>}
+                </td>
+              )}
+              <td className={`${td} ${bred} text-right whitespace-nowrap tabular-nums`}>{d.km != null ? kmTekst(d.km) : <Tom />}</td>
+              <td className="py-2.5 text-right align-top whitespace-nowrap">
+                {d.kobling ? (
+                  <>
+                    <div className="tabular-nums">{kr(d.kobling.belop)}</div>
+                    <a href={d.kobling.href} onClick={(e) => e.stopPropagation()} title={d.kobling.tekst} className="lenke text-xs">{d.kobling.kategori}</a>
+                  </>
+                ) : <Tom />}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+const Tom = () => <span className="text-dempet">–</span>;
 
 function Visning({ d, leverandorer, forrige, neste, lukk }: { d: DokumentRad; leverandorer: string[]; forrige?: () => void; neste?: () => void; lukk: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);

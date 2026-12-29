@@ -20,7 +20,8 @@ export interface DokumentRad {
   /** Sorteringsnøkkel: dokumentdato, ellers opplastingsdato */
   sortering: string;
   storrelse: number;
-  kobling: { tekst: string; href: string } | null;
+  /** Utgiften dokumentet hører til. Beløp i øre */
+  kobling: { tekst: string; href: string; kategori: string; belop: number } | null;
   forslag: { dato: string; km: number | null; leverandor: string | null } | null;
   bil: { navn: string; href: string } | null;
   kanRedigere: boolean;
@@ -47,7 +48,7 @@ export function tilDokumentRad(
     datoTekst: dato(lastetOpp),
     sortering: a.dokumentDato ?? lastetOpp,
     storrelse: a.storrelse,
-    kobling: e ? { tekst: `${KATEGORI_KORT[e.kategori]} ${dato(e.dato)}`, href: `/oppforing/${e.id}/rediger` } : null,
+    kobling: e ? { tekst: `${KATEGORI_KORT[e.kategori]} ${dato(e.dato)}`, href: `/oppforing/${e.id}/rediger`, kategori: KATEGORI_KORT[e.kategori], belop: e.belop } : null,
     forslag: e && e.datoPresisjon === "dag" ? { dato: e.dato, km: e.km, leverandor: e.verksted } : null,
     bil: o.bil,
     kanRedigere: o.kanRedigere,
