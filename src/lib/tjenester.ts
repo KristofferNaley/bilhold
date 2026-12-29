@@ -4,9 +4,10 @@ import "server-only";
  * slik at reglene (km ≥ km ved kjøp, påminnelser, km-synk) bare finnes ett sted.
  * Kaster Valideringsfeil med norsk melding.
  */
-import { and, desc, eq, inArray, isNull, lt, lte, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, lt, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
+import { bilavlesninger, medBilavlesninger, sikreAvlesninger } from "./calc/bilavlesninger";
 import { attachment, entry, odometerReading, reminder, slettetOppforing, valuation, vehicle, vehicleMember, type Entry, type Kategori, type Vehicle } from "@/db/schema";
 import { synkEtterSletting } from "./dokumenter";
 import { krevBil, krevOppforing, type Nivaa } from "./tilgang";
@@ -179,12 +180,11 @@ export async function registrerKm(userId: number, vehicleId: number, dato: strin
   sjekkDato(dato, "Dato");
   if (bil.startKm != null && km < bil.startKm) throw new Valideringsfeil(`Km-stand (${km}) kan ikke være lavere enn km ved kjøp (${bil.startKm}).`);
   // Ikke lavere enn forrige avlesning på eller før samme dato
-  const [forrige] = await db
-    .select({ dato: odometerReading.dato, km: odometerReading.km })
+  const lagrede = await db
+    .select({ dato: odometerReading.dato, km: odometerReading.km, kilde: odometerReading.kilde })
     .from(odometerReading)
-    .where(and(eq(odometerReading.vehicleId, vehicleId), lte(odometerReading.dato, dato)))
-    .orderBy(desc(odometerReading.dato), desc(odometerReading.km))
-    .limit(1);
+    .where(eq(odometerReading.vehicleId, vehicleId));
+  const forrige = sikreAvlesninger(medBilavlesninger(bil, lagrede)).find((a) => a.dato <= dato);
   if (forrige && km < forrige.km) {
     throw new Valideringsfeil(`Km-stand (${km}) kan ikke være lavere enn forrige avlesning (${forrige.km} km, ${forrige.dato}).`);
   }
@@ -322,12 +322,6 @@ export async function opprettBil(userId: number, b: NyBil): Promise<{ bil: Vehic
         ...svv,
       })
       .returning();
-    if (felt.kjopsdato && felt.startKm != null && !b.startKmAnslag) {
-      await tx.insert(odometerReading).values({ vehicleId: v!.id, dato: felt.kjopsdato, km: felt.startKm, kilde: "manuell" });
-    }
-    if (felt.salgsdato && felt.sluttKm != null && !b.sluttKmAnslag) {
-      await tx.insert(odometerReading).values({ vehicleId: v!.id, dato: felt.salgsdato, km: felt.sluttKm, kilde: "manuell" });
-    }
     await tx.insert(vehicleMember).values({ vehicleId: v!.id, userId, rolle: "eier" });
     return v!;
   });
@@ -524,6 +518,23 @@ export function validerBil(b: {
   }
 }
 
+/**
+ * Km ved kjøp og salg ble tidligere også lagret som manuelle avlesninger. Rettes tallet eller datoen på bilen,
+ * fjernes den gamle kopien, så det ikke blir stående to ulike verdier. Angres salget, beholdes km som manuell avlesning.
+ */
+async function ryddKmKopier(tx: Pick<typeof db, "insert" | "delete">, gammel: Vehicle, ny: Vehicle) {
+  const etter = bilavlesninger(ny);
+  for (const f of bilavlesninger(gammel)) {
+    if (etter.some((n) => n.dato === f.dato && n.km === f.km)) continue;
+    await tx
+      .delete(odometerReading)
+      .where(and(eq(odometerReading.vehicleId, ny.id), eq(odometerReading.dato, f.dato), eq(odometerReading.km, f.km), eq(odometerReading.kilde, "manuell")));
+    if (f.kilde !== "kjop" && !ny.salgsdato && !f.anslag) {
+      await tx.insert(odometerReading).values({ vehicleId: ny.id, dato: f.dato, km: f.km, kilde: "manuell" });
+    }
+  }
+}
+
 /** Endrer felter på en bil (felter som utelates beholdes). */
 export async function endreBil(userId: number, vehicleId: number, e: EndringBil): Promise<Vehicle> {
   const gammel = await skrivbarBil(userId, vehicleId);
@@ -548,6 +559,9 @@ export async function endreBil(userId: number, vehicleId: number, e: EndringBil)
   const nySluttdato = data.salgsdato !== undefined ? data.salgsdato : gammel.salgsdato;
   if (!nySluttdato) data.avslutning = null;
   else if ((data.avslutning ?? gammel.avslutning) == null) data.avslutning = "solgt";
+  // Et nytt km-tall er ikke lenger det gamle anslaget, med mindre det sies fra om det
+  if (data.startKm !== undefined && data.startKm !== gammel.startKm) data.startKmAnslag = e.startKmAnslag ?? false;
+  if (data.sluttKm !== undefined && data.sluttKm !== gammel.sluttKm) data.sluttKmAnslag = e.sluttKmAnslag ?? false;
   validerBil({ ...gammel, ...data } as Vehicle);
   if (nySluttdato) data.erAktivBil = false;
   else if (e.erAktivBil === true) data.erAktivBil = true;
@@ -557,30 +571,27 @@ export async function endreBil(userId: number, vehicleId: number, e: EndringBil)
       await tx.execute(sql`update vehicle set er_aktiv_bil = false where id <> ${vehicleId} and id in (select vehicle_id from vehicle_member where user_id = ${userId} and rolle = 'eier')`);
     }
     const [b] = await tx.update(vehicle).set(data).where(eq(vehicle.id, vehicleId)).returning();
+    await ryddKmKopier(tx, gammel, b!);
     return b!;
   });
 }
 
 /**
  * Avslutter eierskapet: salg eller vraking. Dato, pris (vrakpant ved vraking) og km ved slutt.
- * Km legges også inn som avlesning når den ikke er et anslag.
+ * Km ved slutt leses fra bilen og vises som avlesning av seg selv.
  */
 export async function selgBil(
   userId: number,
   vehicleId: number,
   s: { dato: string; pris: number | null; km: number | null; kmAnslag?: boolean; avslutning?: Avslutning },
 ): Promise<Vehicle> {
-  const b = await endreBil(userId, vehicleId, {
+  return endreBil(userId, vehicleId, {
     salgsdato: s.dato,
     avslutning: s.avslutning ?? "solgt",
     salgspris: s.pris,
     sluttKm: s.km,
     sluttKmAnslag: !!s.kmAnslag,
   });
-  if (s.km != null && !s.kmAnslag) {
-    await db.insert(odometerReading).values({ vehicleId, dato: s.dato, km: s.km, kilde: "manuell" });
-  }
-  return b;
 }
 
 

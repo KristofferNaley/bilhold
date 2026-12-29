@@ -228,6 +228,7 @@ drizzle/               SQL-migrasjoner
 
 - Alle beløp lagres som heltall i øre.
 - En oppføring med km gir automatisk én km-avlesning (`kilde = oppforing`). Den oppdateres eller fjernes når oppføringen endres.
+- Km ved kjøp og salg leses fra bilen og vises blant avlesningene med kilde «kjøpskontrakt», «salgskontrakt» eller «vraking». De lagres ikke som egne avlesninger. Er tallet et anslag, vises det med ≈ og holdes utenfor beregningene.
 - Nåværende km er høyeste km-avlesning.
 - Verditap for en aktiv bil uten verdivurdering vises som «ikke beregnet», aldri som 0. Det samme gjelder totaler og kr/km som bygger på verditapet.
 - Påminnelser varsles når det er mindre enn maks(10 % av intervallet, 1 000 km) eller 30 dager igjen. EU-kontroll bruker fristen fra SVV.

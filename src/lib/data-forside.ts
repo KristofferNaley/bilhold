@@ -2,7 +2,7 @@ import "server-only";
 /** Data til Garasjen: handlingsliste, faste kostnader og nøkkeltall. */
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
-import { entry, forsikringsavtale, gjentakendePost, importLogg, odometerReading, valuation } from "@/db/schema";
+import { entry, forsikringsavtale, gjentakendePost, importLogg, valuation } from "@/db/schema";
 import { hentBilpark, naavaerende } from "./data";
 import { iDag, leggTilDager } from "./dato";
 import { byggHandlingsliste, type Punkt } from "./handlingsliste";
@@ -27,8 +27,7 @@ export async function hentForside(bruker: Pick<AppUser, "id" | "fristDager">, id
   const aar = Number(idag.slice(0, 4));
   if (ider.length === 0) return { park, naa: null, punkter: [] as Punkt[], faste: [] as FastKostnad[], nokkeltall: null };
 
-  const [avlesninger, vurderinger, poster, importer, entries, avtaler] = await Promise.all([
-    db.select({ vehicleId: odometerReading.vehicleId, km: odometerReading.km, dato: odometerReading.dato }).from(odometerReading).where(inArray(odometerReading.vehicleId, ider)),
+  const [vurderinger, poster, importer, entries, avtaler] = await Promise.all([
     db.select({ vehicleId: valuation.vehicleId, dato: valuation.dato }).from(valuation).where(inArray(valuation.vehicleId, ider)),
     db.select().from(gjentakendePost).where(and(inArray(gjentakendePost.vehicleId, ider), eq(gjentakendePost.aktiv, true))),
     db.select().from(importLogg).where(and(inArray(importLogg.vehicleId, ider), eq(importLogg.kilde, "skyttelpass"))),
@@ -38,7 +37,7 @@ export async function hentForside(bruker: Pick<AppUser, "id" | "fristDager">, id
 
   const punkter = aktive.flatMap((b) => {
     const id = b.bil.id;
-    const forsikring = avtalerMedKm(avtaler.filter((a) => a.vehicleId === id), avlesninger.filter((a) => a.vehicleId === id), idag).find((a) => a.status === "gjeldende");
+    const forsikring = avtalerMedKm(avtaler.filter((a) => a.vehicleId === id), b.kmPunkter, idag).find((a) => a.status === "gjeldende");
     const avtale = forsikring?.avtale;
     const imp = importer.filter((i) => i.vehicleId === id).map((i) => i.dekkerTil).sort().at(-1) ?? null;
     // Uten importlogg brukes siste bompengeoppføring med eksakt dato som tegn på hvor langt dataene dekker
@@ -46,7 +45,7 @@ export async function hentForside(bruker: Pick<AppUser, "id" | "fristDager">, id
     return byggHandlingsliste(
       {
         vehicleId: id,
-        avlesninger: avlesninger.filter((a) => a.vehicleId === id),
+        avlesninger: b.kmPunkter,
         forsikringKmGrense: avtale?.kmGrense ?? null,
         forsikringStartKm: forsikring?.start?.km ?? null,
         forsikringFornyelse: avtale ? fornyelseFor(avtale) : null,
