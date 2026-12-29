@@ -17,7 +17,7 @@ export async function GET(req: Request, ctx: RouteContext<"/api/historikk/[id]">
   if (!d) return new Response("Ikke funnet", { status: 404 });
 
   const sp = new URL(req.url).searchParams;
-  const modell = historikkModell({ ...d, naaKm: d.okonomi.naaKm }, idag);
+  const modell = historikkModell({ ...d, avlesninger: d.kmPunkter, naaKm: d.okonomi.naaKm }, idag);
   // Bare vedlegg som hører til historikken for denne bilen kan velges
   const onsket = new Set(sp.getAll("vedlegg").map(Number));
   const valgte = new Set(alleDokumenter(modell).map((x) => x.id).filter((x) => onsket.has(x)));

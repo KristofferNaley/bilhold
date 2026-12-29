@@ -1,8 +1,9 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
-import { and, eq, gt, inArray, isNull, lt, max, min, ne, or } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, lt, ne, or } from "drizzle-orm";
 import sharp from "sharp";
 import { db } from "@/db";
+import { medBilavlesninger, sikreAvlesninger } from "./calc/bilavlesninger";
 import { appUser, attachment, entry, odometerReading, opplastingslenke, vehicle, vehicleMember, type Attachment, type Dokumenttype } from "@/db/schema";
 import { dato as datoTekst } from "./format";
 import { DOKUMENTTYPER } from "./kategorier";
@@ -106,20 +107,27 @@ export function sjekkMeta(o: { tittel?: unknown; dokumentDato?: unknown; km?: un
 /** Km fra et dokument må passe inn i historikken: ikke lavere enn før datoen, ikke høyere enn etter. */
 export async function sjekkDokumentKm(vehicleId: number, m: DokumentMeta, attachmentId?: number) {
   if (m.km == null || !m.dokumentDato) return;
-  const [bil] = await db.select({ startKm: vehicle.startKm }).from(vehicle).where(eq(vehicle.id, vehicleId));
+  const { dokumentDato: d } = m;
+  const [bil] = await db.select().from(vehicle).where(eq(vehicle.id, vehicleId));
   if (bil?.startKm != null && m.km < bil.startKm) throw new Valideringsfeil(`Km-stand (${m.km}) kan ikke være lavere enn km ved kjøp (${bil.startKm}).`);
-  // Dokumentets egen avlesning holdes utenfor, så den kan rettes
-  const andre = and(
-    eq(odometerReading.vehicleId, vehicleId),
-    attachmentId == null ? undefined : or(isNull(odometerReading.attachmentId), ne(odometerReading.attachmentId, attachmentId)),
-  );
-  const [foer] = await db.select({ km: max(odometerReading.km) }).from(odometerReading).where(and(andre, lt(odometerReading.dato, m.dokumentDato)));
-  if (foer?.km != null && m.km < foer.km) {
-    throw new Valideringsfeil(`Km-stand (${m.km}) er lavere enn en tidligere avlesning (${foer.km} km før ${datoTekst(m.dokumentDato)}). Sjekk dato og km.`);
+  const lagrede = await db
+    .select({ dato: odometerReading.dato, km: odometerReading.km, kilde: odometerReading.kilde })
+    .from(odometerReading)
+    .where(
+      and(
+        eq(odometerReading.vehicleId, vehicleId),
+        // Dokumentets egen avlesning holdes utenfor, så den kan rettes
+        attachmentId == null ? undefined : or(isNull(odometerReading.attachmentId), ne(odometerReading.attachmentId, attachmentId)),
+      ),
+    );
+  const andre = bil ? sikreAvlesninger(medBilavlesninger(bil, lagrede)) : [];
+  const foer = Math.max(...andre.filter((a) => a.dato < d).map((a) => a.km));
+  if (m.km < foer) {
+    throw new Valideringsfeil(`Km-stand (${m.km}) er lavere enn en tidligere avlesning (${foer} km før ${datoTekst(d)}). Sjekk dato og km.`);
   }
-  const [etter] = await db.select({ km: min(odometerReading.km) }).from(odometerReading).where(and(andre, gt(odometerReading.dato, m.dokumentDato)));
-  if (etter?.km != null && m.km > etter.km) {
-    throw new Valideringsfeil(`Km-stand (${m.km}) er høyere enn en senere avlesning (${etter.km} km etter ${datoTekst(m.dokumentDato)}). Sjekk dato og km.`);
+  const etter = Math.min(...andre.filter((a) => a.dato > d).map((a) => a.km));
+  if (m.km > etter) {
+    throw new Valideringsfeil(`Km-stand (${m.km}) er høyere enn en senere avlesning (${etter} km etter ${datoTekst(d)}). Sjekk dato og km.`);
   }
 }
 

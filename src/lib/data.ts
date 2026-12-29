@@ -9,6 +9,7 @@ import { forfallForBil, type PaaminnelseMedForfall } from "./reminders";
 import { iDag } from "./dato";
 import { kmPerAar, kmPerAarHele, type Avlesning, type KmEstimat } from "./calc/kmPerAar";
 import { kostnadPerAar } from "./calc/perAar";
+import { medBilavlesninger, sikreAvlesninger, type LagretKilde } from "./calc/bilavlesninger";
 
 type Reminder = typeof reminder.$inferSelect;
 
@@ -20,7 +21,7 @@ export interface BilOversikt {
   /** Aktiv bil: siste 12 mnd hvis mulig. Solgt bil: snitt over eierperioden. */
   kmEstimat: KmEstimat | null;
   kmEstimatHele: KmEstimat | null;
-  /** Avlesningene med km ved kjøp og salg, uten anslåtte tall */
+  /** Avlesningene med km ved kjøp og salg, uten anslåtte tall. Bruk disse i beregninger. */
   kmPunkter: Avlesning[];
 }
 
@@ -34,20 +35,16 @@ function grupper<T extends { vehicleId: number }>(rader: T[]): Map<number, T[]> 
   return m;
 }
 
-function oversikt(
+function oversikt<A extends { km: number; dato: string; kilde: LagretKilde }>(
   bil: Vehicle,
-  d: { entries: (typeof entry.$inferSelect)[]; avlesninger: { km: number; dato: string }[]; vurderinger: (typeof valuation.$inferSelect)[]; paaminnelser: Reminder[] },
+  d: { entries: (typeof entry.$inferSelect)[]; avlesninger: A[]; vurderinger: (typeof valuation.$inferSelect)[]; paaminnelser: Reminder[] },
   idag: string,
-): BilOversikt {
-  const okonomi = bilokonomi(bil, { entries: d.entries, avlesninger: d.avlesninger, verdivurderinger: d.vurderinger }, idag);
+) {
+  // Kjøp og salg leses fra bilen. Anslåtte km vises i listen, men holdes utenfor alle beregninger.
+  const avlesninger = medBilavlesninger(bil, d.avlesninger);
+  const avl = sikreAvlesninger(avlesninger);
+  const okonomi = bilokonomi(bil, { entries: d.entries, avlesninger: avl, verdivurderinger: d.vurderinger }, idag);
   const forfall = bil.salgsdato ? [] : forfallForBil(d.paaminnelser, { naaKm: okonomi.naaKm, euFrist: bil.euFrist, idag });
-  // Kjøp (og salg) teller som avlesninger selv om de mangler i tabellen
-  const avl = [
-    // Anslåtte km ved kjøp/salg brukes ikke i estimatet
-    ...(bil.kjopsdato && bil.startKm != null && !bil.startKmAnslag ? [{ dato: bil.kjopsdato, km: bil.startKm }] : []),
-    ...d.avlesninger,
-    ...(bil.salgsdato && bil.sluttKm != null && !bil.sluttKmAnslag ? [{ dato: bil.salgsdato, km: bil.sluttKm }] : []),
-  ];
   const kmEstimatHele = kmPerAarHele(avl);
   return {
     bil,
@@ -57,6 +54,7 @@ function oversikt(
     kmEstimat: bil.salgsdato ? kmEstimatHele : kmPerAar(avl),
     kmEstimatHele,
     kmPunkter: avl,
+    avlesninger,
   };
 }
 
@@ -79,7 +77,7 @@ export async function hentBilpark(userId: number, idag = iDag()): Promise<(BilOv
     db.select().from(vehicle).where(inArray(vehicle.id, ider)).orderBy(desc(vehicle.kjopsdato), desc(vehicle.id)),
     db.select().from(entry).where(inArray(entry.vehicleId, ider)),
     db
-      .select({ vehicleId: odometerReading.vehicleId, km: odometerReading.km, dato: odometerReading.dato })
+      .select({ vehicleId: odometerReading.vehicleId, km: odometerReading.km, dato: odometerReading.dato, kilde: odometerReading.kilde })
       .from(odometerReading)
       .where(inArray(odometerReading.vehicleId, ider)),
     db.select().from(valuation).where(inArray(valuation.vehicleId, ider)),
@@ -121,7 +119,6 @@ export async function hentBil(id: number, userId: number, idag = iDag()) {
     ...oversikt(bil, { entries, avlesninger, vurderinger, paaminnelser }, idag),
     rolle,
     entries,
-    avlesninger,
     vurderinger,
     paaminnelser,
     vedlegg,
@@ -192,7 +189,7 @@ export async function bilvalg(userId: number) {
   if (ider.length === 0) return [];
   const [biler, km, paaminnelser] = await Promise.all([
     db
-      .select({ id: vehicle.id, regnr: vehicle.regnr, merke: vehicle.merke, modell: vehicle.modell, salgsdato: vehicle.salgsdato, drivstofftype: vehicle.drivstofftype })
+      .select({ id: vehicle.id, regnr: vehicle.regnr, merke: vehicle.merke, modell: vehicle.modell, salgsdato: vehicle.salgsdato, drivstofftype: vehicle.drivstofftype, startKm: vehicle.startKm, sluttKm: vehicle.sluttKm })
       .from(vehicle)
       .where(inArray(vehicle.id, ider))
       .orderBy(desc(vehicle.kjopsdato)),
@@ -204,10 +201,10 @@ export async function bilvalg(userId: number) {
   ]);
   const maks = new Map<number, number>();
   for (const r of km) maks.set(r.vehicleId, Math.max(maks.get(r.vehicleId) ?? 0, r.km));
-  return biler.map((b) => ({
+  return biler.map(({ startKm, sluttKm, ...b }) => ({
     ...b,
     aktiv: !b.salgsdato,
-    sisteKm: maks.get(b.id) ?? null,
+    sisteKm: maks.has(b.id) || startKm != null || sluttKm != null ? Math.max(maks.get(b.id) ?? 0, startKm ?? 0, sluttKm ?? 0) : null,
     paaminnelser: paaminnelser.filter((p) => p.vehicleId === b.id).map(({ id, type }) => ({ id, type })),
   }));
 }

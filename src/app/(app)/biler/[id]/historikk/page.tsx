@@ -40,7 +40,7 @@ export default async function Historikk({ params, searchParams }: { params: Prom
           <p className="tracking-wider">{bil.regnr}</p>
         </div>
       </header>
-      <HistorikkEksport modell={historikkModell({ ...d, naaKm: d.okonomi.naaKm }, idag)} filnavn={historikkFilnavn(bil.regnr, idag)} belopFraStart={(await searchParams).belop !== "0"} />
+      <HistorikkEksport modell={historikkModell({ ...d, avlesninger: d.kmPunkter, naaKm: d.okonomi.naaKm }, idag)} filnavn={historikkFilnavn(bil.regnr, idag)} belopFraStart={(await searchParams).belop !== "0"} />
     </div>
   );
 }
