@@ -69,9 +69,14 @@ export function sumBelop(entries: ReadonlyArray<{ belop: Ore }>): Ore {
 /** Driftskostnad = sum av alle oppføringer (uten verditap). */
 export const driftskostnad = sumBelop;
 
-/** Totalkostnad = verditap + driftskostnad. `null` hvis verditap ikke er beregnet. */
-export function totalkostnad(verditapOre: Ore | null, driftOre: Ore): Ore | null {
-  return verditapOre == null ? null : verditapOre + driftOre;
+/** Omregistreringsavgiften som skal legges til totalen. 0 når den mangler, eller alt er med i driften som egen utgift. */
+export function avgiftITillegg(b: { omregistreringsavgift?: Ore | null; omregistreringFortSomUtgift?: boolean }): Ore {
+  return b.omregistreringFortSomUtgift ? 0 : (b.omregistreringsavgift ?? 0);
+}
+
+/** Totalkostnad = verditap + driftskostnad + omregistreringsavgift. `null` hvis verditap ikke er beregnet. */
+export function totalkostnad(verditapOre: Ore | null, driftOre: Ore, avgiftOre: Ore = 0): Ore | null {
+  return verditapOre == null ? null : verditapOre + driftOre + avgiftOre;
 }
 
 /** Øre per km. `null` ved manglende beløp eller 0/ukjent km (beskytter mot deling på 0). */
@@ -120,6 +125,8 @@ export function kostnadIAar(entries: ReadonlyArray<{ dato: string; belop: Ore }>
 export interface BilInput {
   kjopsdato: string | null;
   kjopspris: Ore | null;
+  omregistreringsavgift?: Ore | null;
+  omregistreringFortSomUtgift?: boolean;
   startKm: number | null;
   startKmAnslag?: boolean;
   salgsdato: string | null;
@@ -171,7 +178,7 @@ export function bilokonomi(
     sisteVerdivurdering: sisteVerdivurdering(data.verdivurderinger),
   });
   const drift = driftskostnad(data.entries);
-  const total = totalkostnad(tap, drift);
+  const total = totalkostnad(tap, drift, avgiftITillegg(bil));
   return {
     aktiv,
     erEstimat: aktiv,

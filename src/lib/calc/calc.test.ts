@@ -183,6 +183,17 @@ describe("bilokonomi", () => {
     expect(o.orePerMndTotalt).toBe(3_500_00);
   });
 
+  it("omregistreringsavgift teller i totalen, men ikke i verditap eller drift", () => {
+    const data = { entries, avlesninger: [], verdivurderinger: [] };
+    const o = bilokonomi({ ...solgt, omregistreringsavgift: 6_000_00 }, data, "2026-11-04");
+    expect(o.verditap).toBe(120_000_00);
+    expect(o.driftskostnad).toBe(48_000_00);
+    expect(o.totalkostnad).toBe(174_000_00);
+    expect(o.orePerKmTotalt).toBe(290);
+    // Ført som utgift også: ligger alt i driften
+    expect(bilokonomi({ ...solgt, omregistreringsavgift: 6_000_00, omregistreringFortSomUtgift: true }, data, "2026-11-04").totalkostnad).toBe(168_000_00);
+  });
+
   it("solgt bil uten slutt_km faller tilbake på høyeste avlesning", () => {
     const o = bilokonomi(
       { ...solgt, sluttKm: null },

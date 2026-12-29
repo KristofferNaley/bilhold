@@ -53,6 +53,20 @@ describe("kostnadPerAar", () => {
     expect(r.ufordelt).toBe(999);
   });
 
+  it("legger omregistreringsavgiften i kjøpsåret, eller i ufordelt uten kjøpsdato", () => {
+    const r = kostnadPerAar(
+      [
+        { id: 1, kjopsdato: "2024-06-01", salgsdato: null, verditap: null, avgift: 5000 },
+        { id: 2, kjopsdato: null, salgsdato: null, verditap: null, avgift: 700 },
+      ],
+      [{ vehicleId: 1, dato: "2024-07-01", datoPresisjon: "dag", belop: 100 }],
+      idag,
+    );
+    expect(r.aar).toHaveLength(1);
+    expect(r.aar[0]).toMatchObject({ aar: 2024, drift: 100, verditap: 0, avgift: 5000, totalt: 5100 });
+    expect(r.ufordelt).toBe(700);
+  });
+
   it("merker verditap for aktiv bil som estimat", () => {
     const r = kostnadPerAar([{ id: 9, kjopsdato: "2026-01-01", salgsdato: null, verditap: 10_000 }], [], idag);
     expect(r.aar[0]).toMatchObject({ aar: 2026, verditapEstimat: true });

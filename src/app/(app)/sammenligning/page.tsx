@@ -130,14 +130,16 @@ export default async function Sammenligning() {
                 <div className="flex gap-4 text-xs text-dempet">
                   <span className="flex items-center gap-1.5"><span aria-hidden className="h-2.5 w-2.5 rounded-sm bg-accent" />Drift</span>
                   <span className="flex items-center gap-1.5"><span aria-hidden className="h-2.5 w-2.5 rounded-sm bg-dempet" />Verditap</span>
+                  {aar.some((a) => a.avgift > 0) && <span className="flex items-center gap-1.5"><span aria-hidden className="h-2.5 w-2.5 rounded-sm bg-advarsel" />Omregistrering</span>}
                 </div>
                 <ul className="space-y-2">
                   {aar.map((a) => (
-                    <li key={a.aar} className="grid grid-cols-[3rem_1fr_auto] items-center gap-3 text-sm" title={`${a.aar}: drift ${kr(a.drift)}, verditap ${kr(a.verditap)}`}>
+                    <li key={a.aar} className="grid grid-cols-[3rem_1fr_auto] items-center gap-3 text-sm" title={`${a.aar}: drift ${kr(a.drift)}, verditap ${kr(a.verditap)}${a.avgift > 0 ? `, omregistrering ${kr(a.avgift)}` : ""}`}>
                       <span className="tabular-nums font-medium">{a.aar}</span>
-                      <div className="flex h-4 overflow-hidden rounded" role="img" aria-label={`${a.aar}: drift ${kr(a.drift)}, verditap ${kr(a.verditap)}`}>
+                      <div className="flex h-4 overflow-hidden rounded" role="img" aria-label={`${a.aar}: drift ${kr(a.drift)}, verditap ${kr(a.verditap)}${a.avgift > 0 ? `, omregistrering ${kr(a.avgift)}` : ""}`}>
                         <div className="bg-accent" style={{ width: `${(a.drift / maks) * 100}%` }} />
                         <div className="bg-dempet" style={{ width: `${(a.verditap / maks) * 100}%` }} />
+                        {a.avgift > 0 && <div className="bg-advarsel" style={{ width: `${(a.avgift / maks) * 100}%` }} />}
                       </div>
                       <span className="tabular-nums font-semibold whitespace-nowrap">
                         {kr(a.totalt)}

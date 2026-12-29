@@ -32,6 +32,10 @@ export interface BilModalData {
   feltKilder: Record<string, Kilde>;
   kjopsdato: string;
   kjopspris: string;
+  omregistreringsavgift: string;
+  omregistreringFortSomUtgift: boolean;
+  /** Oppføringer som ser ut til å være omregistreringsavgiften */
+  muligAvgiftFort: boolean;
   startKm: string;
   selger: string;
   status: "aktiv" | "solgt" | "vraket";
@@ -429,6 +433,21 @@ export function RedigerModal({ bil, start, svvAktiv }: { bil: BilModalData; star
                   <label className="label" htmlFor="kjopspris">Kjøpspris (kr)</label>
                   <input id="kjopspris" name="kjopspris" inputMode="decimal" defaultValue={bil.kjopspris} className="input" />
                 </div>
+                <div>
+                  <label className="label" htmlFor="omregistreringsavgift">Omregistreringsavgift (kr) <span className="font-normal text-dempet">(valgfritt)</span></label>
+                  <input id="omregistreringsavgift" name="omregistreringsavgift" inputMode="decimal" defaultValue={bil.omregistreringsavgift} className="input" />
+                  <span className="hint">Ligger den i kjøpsprisen, trekk den fra der. Teller i totalen, ikke i verditapet.</span>
+                </div>
+                <label className="flex items-start gap-2.5 text-sm">
+                  <input type="checkbox" name="omregistrering_fort" value="1" defaultChecked={bil.omregistreringFortSomUtgift} className="mt-0.5 h-4 w-4" />
+                  <span>
+                    <span className="font-medium">Avgiften er også ført som utgift</span>
+                    <span className="block text-dempet">Da telles den bare én gang.</span>
+                    {bil.muligAvgiftFort && !bil.omregistreringFortSomUtgift && (
+                      <span className="block text-advarsel">Loggboken har en utgift som ser ut til å være omregistreringsavgiften.</span>
+                    )}
+                  </span>
+                </label>
                 <div>
                   <label className="label" htmlFor="start_km">Km ved kjøp</label>
                   <input id="start_km" name="start_km" inputMode="numeric" defaultValue={bil.startKm} className="input" />
