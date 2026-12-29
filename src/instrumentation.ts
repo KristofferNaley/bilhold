@@ -1,5 +1,6 @@
 /**
- * Planlagt jobb i containeren: genererer oppføringer fra gjentakende poster ved oppstart og så hver time.
+ * Planlagt jobb i containeren: genererer oppføringer fra gjentakende poster ved oppstart og så hver time,
+ * og sender månedens km-varsel.
  * Jobben er idempotent (unik indeks), så omstart og overlapp gir ikke dobbeltposter.
  */
 export async function register() {
@@ -15,6 +16,12 @@ export async function register() {
       if (r.opprettet > 0) console.log(`Gjentakende poster: ${r.opprettet} nye oppføringer (${r.poster} poster)`);
     } catch (e) {
       console.error("Gjentakende poster: feil", e);
+    }
+    try {
+      const sendt = await (await import("./lib/km-varsel")).sendKmVarsler();
+      if (sendt > 0) console.log(`Km-varsel sendt til ${sendt} bruker(e)`);
+    } catch (e) {
+      console.error("Km-varsel: feil", (e as Error).message);
     }
   };
   setTimeout(kjor, 10_000); // la migrasjonene bli ferdige først
