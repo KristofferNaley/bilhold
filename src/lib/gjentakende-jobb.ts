@@ -18,13 +18,15 @@ export interface GenereringsResultat {
 
 export async function genererGjentakende(idag: string = iDag(), db: Db = standardDb): Promise<GenereringsResultat> {
   const poster = await db
-    .select({ p: gjentakendePost })
+    .select({ p: gjentakendePost, salgsdato: vehicle.salgsdato })
     .from(gjentakendePost)
     .innerJoin(vehicle, eq(vehicle.id, gjentakendePost.vehicleId))
     .where(and(eq(gjentakendePost.aktiv, true), isNull(vehicle.slettet)));
   let opprettet = 0;
-  for (const { p } of poster) {
-    const perioder = perioderTil(p, idag).filter((d) => !p.genertTil || d > p.genertTil);
+  for (const { p, salgsdato } of poster) {
+    // En solgt eller vraket bil har ingen faste kostnader etter avslutningen, selv om posten står som løpende
+    const sluttDato = salgsdato && (!p.sluttDato || salgsdato < p.sluttDato) ? salgsdato : p.sluttDato;
+    const perioder = perioderTil({ ...p, sluttDato }, idag).filter((d) => !p.genertTil || d > p.genertTil);
     if (perioder.length === 0) continue;
     const rader = await db
       .insert(entry)

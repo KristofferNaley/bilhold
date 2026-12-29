@@ -9,7 +9,7 @@ import { hentBil, hentBilpark, hentTidslinje, naavaerende } from "@/lib/data";
 import { iDag } from "@/lib/dato";
 import { forsikringsgrense } from "@/lib/calc/kmPerAar";
 import { avtalerMedKm, gjeldendeAvtale, type AvtaleMedKm } from "@/lib/calc/avtaler";
-import { endreAvtale, endreGjeldendeAvtale, opprettAvtale, type AvtaleInput } from "@/lib/forsikring-tjenester";
+import { endreGjeldendeAvtale, lagreAvtaleMedKostnad, type AvtaleInput } from "@/lib/forsikring-tjenester";
 import { GAMLE_KATEGORIER } from "@/lib/kategorier";
 import { DOKUMENTTYPE_NAVN, KATEGORI_NAVN, datoMedPresisjon, paaminnelseNavn } from "@/lib/format";
 import { slaaOppRegnr } from "@/lib/svv/client";
@@ -81,8 +81,8 @@ export const INSTRUKSJONER = `Bilhold er brukerens loggbok og økonomioversikt f
 - Regnr: sjekk mot svv_lookup. add_car stopper hvis SVV oppgir et annet merke/modell enn oppgitt.
 - Salg: sell_car. Vraking: scrap_car (vrakpant som pris). get_car varsler hvis SVV melder vraket på en aktiv bil.
 - Bompenger og parkering er to ulike kategorier (category: "bompenger" / "parkering"). Velg riktig; slå dem aldri sammen.
-- Forsikring: bytte av selskap registreres med upsert_insurance, så den gamle avtalen blir stående i historikken.
-- Budsjett: set_budget. Faste kostnader (forsikring, garasjeleie, abonnement): upsert_recurring. Lading av elbil: add_charging (kWh, kr/kWh, sted). Bil du vurderer: add_candidate. «Hva må jeg gjøre?»: get_attention_list.
+- Forsikring: bytte av selskap registreres med upsert_insurance, så den gamle avtalen blir stående i historikken. Avtalen føres selv som fast kostnad, med trafikkforsikringsavgiften som egen post.
+- Budsjett: set_budget. Andre faste kostnader (garasjeleie, abonnement): upsert_recurring. Lading av elbil: add_charging (kWh, kr/kWh, sted). Bil du vurderer: add_candidate. «Hva må jeg gjøre?»: get_attention_list.
 - Sletting (delete_entry) krever confirm: true og kan angres med restore_entry i 30 dager. Spør brukeren før sletting.
 - "ikke beregnet" (null) betyr at grunnlaget mangler. Det er ikke 0.`;
 
@@ -121,6 +121,9 @@ function avtaleUt({ avtale: a, status, start, slutt, kjort }: AvtaleMedKm<Forsik
     insurance_deductible_kr: kr(a.egenandel),
     insurance_renewal_date: a.fornyelse,
     insurance_payment: a.betaling,
+    traffic_insurance_tax_kr: kr(a.tfaBelop),
+    traffic_insurance_tax_per: a.tfaFrekvens,
+    traffic_insurance_tax_in_premium: a.tfaBelop == null ? null : a.tfaIPremien,
   };
 }
 
@@ -133,6 +136,9 @@ const avtaleFelter = {
   insurance_deductible_kr: krBelop.nullable().optional().describe("Egenandel i kroner"),
   insurance_renewal_date: z.string().regex(ISO).nullable().optional().describe("Neste fornyelse ÅÅÅÅ-MM-DD"),
   insurance_payment: z.enum(BETALINGSFREKVENSER).nullable().optional().describe("maanedlig, kvartalsvis eller aarlig"),
+  traffic_insurance_tax_kr: krBelop.nullable().optional().describe("Trafikkforsikringsavgift i kroner, slik selskapet oppgir den. Krever traffic_insurance_tax_per."),
+  traffic_insurance_tax_per: z.enum(BETALINGSFREKVENSER).nullable().optional().describe("Om avgiften er oppgitt maanedlig, kvartalsvis eller aarlig"),
+  traffic_insurance_tax_in_premium: z.boolean().optional().describe("true (standard) hvis avgiften er en del av premien, false hvis den kommer i tillegg. Spør brukeren hvis det er uklart."),
 };
 
 function tilAvtale(a: {
@@ -143,6 +149,9 @@ function tilAvtale(a: {
   insurance_deductible_kr?: number | null;
   insurance_renewal_date?: string | null;
   insurance_payment?: (typeof BETALINGSFREKVENSER)[number] | null;
+  traffic_insurance_tax_kr?: number | null;
+  traffic_insurance_tax_per?: (typeof BETALINGSFREKVENSER)[number] | null;
+  traffic_insurance_tax_in_premium?: boolean;
 }): AvtaleInput {
   const ore = (v: number | null | undefined) => (v == null ? v : tilOre(v));
   return {
@@ -153,6 +162,9 @@ function tilAvtale(a: {
     egenandel: ore(a.insurance_deductible_kr),
     fornyelse: a.insurance_renewal_date,
     betaling: a.insurance_payment,
+    tfaBelop: ore(a.traffic_insurance_tax_kr),
+    tfaFrekvens: a.traffic_insurance_tax_per,
+    tfaIPremien: a.traffic_insurance_tax_in_premium,
   };
 }
 
@@ -1196,7 +1208,7 @@ export function lagMcpServer(baseUrl: string, userId: number): McpServer {
     {
       title: "Ny eller endret forsikringsavtale",
       description:
-        "Registrerer en ny forsikringsavtale (f.eks. ved bytte av selskap, også før den starter), en tidligere avtale, eller endrer en eksisterende med insurance_id fra get_car. En ny avtale avslutter den løpende dagen før start_date, og historikken beholdes. Km ved bytte leses av avlesningene når den ikke oppgis.",
+        "Registrerer en ny forsikringsavtale (f.eks. ved bytte av selskap, også før den starter), en tidligere avtale, eller endrer en eksisterende med insurance_id fra get_car. En ny avtale avslutter den løpende dagen før start_date, og historikken beholdes. Er premie og betaling kjent, føres avtalen som fast kostnad fra start_date (ikke lag en egen med upsert_recurring). Km ved bytte leses av avlesningene når den ikke oppgis.",
       inputSchema: {
         car_id: bilId,
         insurance_id: z.number().int().positive().optional().describe("Utelat for å registrere en ny avtale"),
@@ -1211,7 +1223,7 @@ export function lagMcpServer(baseUrl: string, userId: number): McpServer {
       kjor(async () => {
         const bil = await t.velgBil(userId, a.car_id);
         const data = { ...tilAvtale(a), fraDato: a.start_date, tilDato: a.end_date, sluttKm: a.end_km };
-        const r = a.insurance_id ? await endreAvtale(userId, bil.id, a.insurance_id, data) : await opprettAvtale(userId, bil.id, data);
+        const r = await lagreAvtaleMedKostnad(userId, bil.id, a.insurance_id ?? null, data);
         t.oppdaterSider(bil.id);
         const d = (await hentBil(bil.id, userId))!;
         return ok({ lagret: true, car_id: bil.id, insurance_id: r.id, forsikringsavtaler: avtalerMedKm(d.avtaler, d.avlesninger, iDag()).map(avtaleUt), lenke: lenke(`/biler/${bil.id}?fane=km`) });

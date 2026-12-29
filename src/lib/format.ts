@@ -84,7 +84,7 @@ export const KATEGORI_KORT: Record<Kategori, string> = {
   dekk: "Dekk",
   eu_kontroll: "EU-kontroll",
   forsikring: "Forsikring",
-  aarsavgift: "Årsavgift",
+  aarsavgift: "Trafikkforsikringsavgift",
   drivstoff: "Drivstoff",
   lading: "Lading",
   garasjeleie: "Garasjeleie",
@@ -139,11 +139,12 @@ export const DOKUMENTTYPE_NAVN: Record<Dokumenttype, string> = {
   annet: "Annet",
 };
 
-const MND = ["januar", "februar", "mars", "april", "mai", "juni", "juli", "august", "september", "oktober", "november", "desember"];
+export const MND_KORT = ["jan", "feb", "mar", "apr", "mai", "jun", "jul", "aug", "sep", "okt", "nov", "des"];
+export const MND_LANG = ["januar", "februar", "mars", "april", "mai", "juni", "juli", "august", "september", "oktober", "november", "desember"];
 
 /** Dato vist etter presisjon: "07.03.2024", "mars 2024", "2024", "i eierperioden". */
 export function datoMedPresisjon(iso: string, p: DatoPresisjon): string {
-  if (p === "maaned") return `${MND[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
+  if (p === "maaned") return `${MND_LANG[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
   if (p === "aar") return iso.slice(0, 4);
   if (p === "eierperiode") return "i eierperioden";
   return dato(iso);

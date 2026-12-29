@@ -10,6 +10,7 @@ const BETALING = { maanedlig: "Månedlig", kvartalsvis: "Kvartalsvis", aarlig: "
 type Avtale = AvtaleMedKm<Forsikringsavtale>;
 
 const kmTekst = (v: AvtaleKm | null) => (v ? `${v.anslag ? "ca. " : ""}${km(v.km)}` : "ukjent km");
+const PER = { maanedlig: "måned", kvartalsvis: "kvartal", aarlig: "år" } as const;
 const periode = (a: Forsikringsavtale) => `${a.fraDato ? dato(a.fraDato) : "Ukjent start"} – ${a.tilDato ? dato(a.tilDato) : "løpende"}`;
 
 /** Forsikringskortet på «Km og forsikring»: bruk mot km-grensen i gjeldende avtale, og historikken over alle avtaler. */
@@ -155,6 +156,13 @@ function Gjeldende({ a: { avtale, start }, avlesninger, idag }: { a: Avtale; avl
         <div>
           <dt className="text-xs text-dempet">Premie per år</dt>
           <dd className="tabular-nums">{avtale.premie != null ? <Verdi>{kr(avtale.premie)}</Verdi> : <span className="muted italic">ikke oppgitt</span>}{avtale.betaling && <span className="block text-xs text-dempet">{BETALING[avtale.betaling]} betaling</span>}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-dempet">Trafikkforsikringsavgift</dt>
+          <dd className="tabular-nums">
+            {avtale.tfaBelop && avtale.tfaFrekvens ? `${kr(avtale.tfaBelop)} per ${PER[avtale.tfaFrekvens]}` : <span className="muted italic">ikke oppgitt</span>}
+            {!!avtale.tfaBelop && <span className="block text-xs text-dempet">{avtale.tfaIPremien ? "Med i premien" : "I tillegg til premien"}</span>}
+          </dd>
         </div>
         <div>
           <dt className="text-xs text-dempet">Fornyelse</dt>

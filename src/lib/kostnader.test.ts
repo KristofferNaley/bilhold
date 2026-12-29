@@ -46,7 +46,7 @@ describe("faner", () => {
     expect(raderIFane(data, "lopende")).toHaveLength(4);
     expect(raderIFane(data, "alle")).toHaveLength(6);
     expect(lesFane("lopende")).toBe("lopende");
-    expect(lesFane(undefined)).toBe("hendelser");
+    expect(lesFane(undefined)).toBe("oversikt");
   });
   it("summer per fane", () => {
     expect(faneSummer(data).map((f) => [f.fane, f.belop])).toEqual([

@@ -187,6 +187,11 @@ export const forsikringsavtale = pgTable(
     egenandel: integer("egenandel"), // øre
     fornyelse: date("fornyelse", { mode: "string" }),
     betaling: betalingsfrekvensEnum("betaling"),
+    // Trafikkforsikringsavgiften slik selskapet oppgir den: øre per måned, kvartal eller år
+    tfaBelop: integer("tfa_belop"),
+    tfaFrekvens: betalingsfrekvensEnum("tfa_frekvens"),
+    // true = avgiften er en del av `premie`, false = den kommer i tillegg
+    tfaIPremien: boolean("tfa_i_premien").notNull().default(true),
     opprettet: opprettet(),
   },
   (t) => [index("forsikringsavtale_vehicle_idx").on(t.vehicleId, t.fraDato)],

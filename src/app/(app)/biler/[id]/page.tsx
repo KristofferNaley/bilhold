@@ -58,6 +58,9 @@ function avtaleSkjema({ avtale: a, start, slutt }: AvtaleMedKm<Forsikringsavtale
     egenandel: oreTilInput(a.egenandel),
     fornyelse: a.fornyelse ?? "",
     betaling: a.betaling ?? "",
+    tfaBelop: oreTilInput(a.tfaBelop),
+    tfaFrekvens: a.tfaFrekvens ?? "",
+    tfaIPremien: a.tfaIPremien,
     fastKostnad,
   };
 }
@@ -239,7 +242,7 @@ export default async function BilSide({ params, searchParams }: PageProps<"/bile
 
           <div className="grid gap-3.5 lg:grid-cols-3">
             <div className="lg:col-span-2">
-              <SisteHendelser entries={sisteHendelser} vedleggPerEntry={vedleggPerEntry} alleHref={faneHref("kostnader")} />
+              <SisteHendelser entries={sisteHendelser} vedleggPerEntry={vedleggPerEntry} alleHref={faneHref("kostnader", "filter=hendelser")} />
             </div>
             {(harBompenger || harParkering) && (
               <div className="flex flex-col gap-3.5">
@@ -418,7 +421,7 @@ export default async function BilSide({ params, searchParams }: PageProps<"/bile
 
       {fane === "kostnader" && (
         <div className="space-y-6">
-          <KostnaderFane bilId={bil.id} entries={d.entries} filter={kostnadFilter} vedleggPerEntry={vedleggPerEntry} />
+          <KostnaderFane bilId={bil.id} entries={d.entries} filter={kostnadFilter} vedleggPerEntry={vedleggPerEntry} idag={idag} periode={typeof sp.periode === "string" ? sp.periode : undefined} maaned={typeof sp.maaned === "string" ? sp.maaned : undefined} />
           <BudsjettKort bilId={bil.id} idag={idag} entries={d.entries} budsjetter={budsjetter} skriv={skriv} />
           <section className="card flex flex-wrap items-center justify-between gap-3">
             <div>

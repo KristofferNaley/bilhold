@@ -21,6 +21,9 @@ export interface AvtaleSkjemaData {
   egenandel: string;
   fornyelse: string;
   betaling: string;
+  tfaBelop: string;
+  tfaFrekvens: string;
+  tfaIPremien: boolean;
   fastKostnad: boolean;
 }
 
@@ -111,6 +114,28 @@ export function AvtaleModal({ vehicleId, avtale, lopende }: { vehicleId: number;
               <option value="aarlig">Årlig</option>
             </select>
           </div>
+          <fieldset className="grid gap-x-4 gap-y-2 rounded-xl border border-kant p-3 sm:col-span-2 sm:grid-cols-2">
+            <legend className="px-1 text-sm font-medium">Trafikkforsikringsavgift {valgfritt}</legend>
+            <div>
+              <label className="label" htmlFor="a-tfa">Beløp (kr)</label>
+              <input id="a-tfa" name="tfa_belop" inputMode="decimal" defaultValue={avtale?.tfaBelop} className="input" />
+            </div>
+            <div>
+              <label className="label" htmlFor="a-tfa-frekvens">Oppgitt per</label>
+              <select id="a-tfa-frekvens" name="tfa_frekvens" defaultValue={avtale?.tfaFrekvens || "maanedlig"} className="input">
+                <option value="maanedlig">Måned</option>
+                <option value="kvartalsvis">Kvartal</option>
+                <option value="aarlig">År</option>
+              </select>
+            </div>
+            <label className="flex items-start gap-2.5 text-sm sm:col-span-2">
+              <input type="checkbox" name="tfa_i_premien" value="1" defaultChecked={avtale?.tfaIPremien ?? true} className="mt-0.5 h-4 w-4" />
+              <span>
+                <span className="font-medium">Avgiften er med i premien</span>
+                <span className="block text-dempet">Da vises den som egen post uten at totalen øker. Fjern haken hvis den kommer i tillegg.</span>
+              </span>
+            </label>
+          </fieldset>
           <div>
             <label className="label" htmlFor="a-grense">Km-grense per år</label>
             <select id="a-grense" name="km_grense_valg" value={grenseValg} onChange={(e) => setGrenseValg(e.target.value)} className="input">
@@ -135,10 +160,10 @@ export function AvtaleModal({ vehicleId, avtale, lopende }: { vehicleId: number;
           </div>
         </div>
         <label className="flex items-start gap-2.5 rounded-xl border border-kant p-3 text-sm">
-          <input type="checkbox" name="fast_kostnad" value="1" defaultChecked={avtale?.fastKostnad} className="mt-0.5 h-4 w-4" />
+          <input type="checkbox" name="fast_kostnad" value="1" defaultChecked={avtale ? avtale.fastKostnad : true} className="mt-0.5 h-4 w-4" />
           <span>
-            <span className="font-medium">Legg premien inn som fast kostnad</span>
-            <span className="block text-dempet">Starter når en kommende avtale begynner, ellers ved neste fornyelse, og stopper når avtalen slutter. Registrerte oppføringer endres ikke.</span>
+            <span className="font-medium">Før avtalen som fast kostnad</span>
+            <span className="block text-dempet">Løper fra avtalens start til den slutter. Trekk du alt har ført selv, hoppes over. Endrer du premien, gjelder det bare nye trekk.</span>
           </span>
         </label>
         {state?.feil && <p role="alert" className="rounded-lg border border-feil/40 bg-feil-flate px-3 py-2 text-sm text-feil">{state.feil}</p>}

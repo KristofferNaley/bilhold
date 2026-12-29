@@ -23,6 +23,7 @@ import {
 } from "@/lib/kostnader";
 import { kostnadPerGruppe } from "@/lib/calc/kostnadsgrupper";
 import { FilterVelger } from "@/components/FilterVelger";
+import { MaanedOversikt, kategoriListe } from "@/components/bil/MaanedOversikt";
 import { KategoriMerke } from "@/components/ui";
 
 export const metadata = { title: "Kostnader – Bilhold" };
@@ -31,8 +32,9 @@ export const dynamic = "force-dynamic";
 type SP = Record<string, string | string[] | undefined>;
 const en = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
-const FANE_NAVN: Record<Fane, string> = { hendelser: "Hendelser", lopende: "Løpende", alle: "Alle" };
+const FANE_NAVN: Record<Fane, string> = { oversikt: "Oversikt", hendelser: "Hendelser", lopende: "Løpende", alle: "Alle" };
 const FANE_AKTIV: Record<Fane, string> = {
+  oversikt: "bg-tekst text-bg",
   hendelser: "bg-hendelse text-accent-tekst",
   lopende: "bg-lopende text-accent-tekst",
   alle: "bg-tekst text-bg",
@@ -102,14 +104,14 @@ export default async function Kostnader({ searchParams }: { searchParams: Promis
       </header>
 
       <nav aria-label="Kostnadstype" className="flex w-fit max-w-full flex-wrap gap-1 rounded-xl border border-kant bg-flate p-1">
-        {summer.map((s) => (
+        {[{ fane: "oversikt" as const, belop: null }, ...summer].map((s) => (
           <Link
             key={s.fane}
             href={lenke({ fane: s.fane, kategori: null })}
             aria-current={fane === s.fane ? "page" : undefined}
             className={`min-h-10 rounded-lg px-4 py-2 text-sm font-semibold ${fane === s.fane ? FANE_AKTIV[s.fane] : "text-dempet hover:bg-kant/50 hover:text-tekst"}`}
           >
-            {FANE_NAVN[s.fane]} <span className="font-medium">· {kr(s.belop)}</span>
+            {FANE_NAVN[s.fane]}{s.belop != null && <span className="font-medium"> · {kr(s.belop)}</span>}
           </Link>
         ))}
       </nav>
@@ -118,6 +120,8 @@ export default async function Kostnader({ searchParams }: { searchParams: Promis
         <section className="card">
           <p className="text-sm muted">Ingen oppføringer i denne perioden.</p>
         </section>
+      ) : fane === "oversikt" ? (
+        <MaanedOversikt rader={bilRader} periode={periode} idag={idag} valgt={en(sp.maaned)} kolonneHref={(maaned) => lenke({ maaned, kategori: null })} listeHref={(k) => kategoriListe(bilValg, periodeNokkel(periode), k)} />
       ) : fane === "hendelser" ? (
         <Hendelser rader={rader} q={q} skjult={{ bil: bilValg, periode: periodeNokkel(periode), fane: "hendelser", ...(en(sp.kategori) ? { kategori: en(sp.kategori)! } : {}) }} kategori={lesKategori(en(sp.kategori))} lenke={lenke} bilNavn={bilNavn} visBil={visBil} vedlegg={vedleggPerEntry} />
       ) : fane === "lopende" ? (

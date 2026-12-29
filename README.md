@@ -58,6 +58,8 @@ Hver bruker har egne biler og ser bare dem. Det finnes ingen åpen registrering.
 - **Vraket hos SVV:** hvis SVV oppgir status «Vraket» (kode `VRAKET`, «Endelig avregistrert Vraket») for en bil som er aktiv i appen, vises et varsel med en knapp for å registrere vrakingen.
 - **Dokumenter:** dokumenter per bil har typer som kjøpekontrakt, salgskontrakt, vognkort, kontrollseddel, tilstandsrapport, servicehefte, faktura, kvittering, forsikring og annet.
 - **Forsikringsavtaler:** hver avtale har selskap, periode og km ved start og slutt. En ny avtale kan legges inn før den starter, og avslutter den løpende dagen før. Kjørte km regnes bare mot avtalen som gjelder. Mangler km ved byttet, leses den av avlesningene rundt datoen og merkes «ca.».
+- **Forsikring som kostnad:** en avtale med premie og betalingsfrekvens føres som fast kostnad fra den starter til den slutter. Trekk du alt har ført selv, hoppes over. Trafikkforsikringsavgiften legges inn på avtalen per måned, kvartal eller år, slik selskapet oppgir den, og blir en egen post. Er den med i premien, trekkes den fra der, så totalen ikke øker.
+- **Kostnader:** oversikten viser stolper per måned, postene i valgt måned og en tabell med alle poster. Bompenger og parkering har alltid hver sin linje.
 - **Kontraktsdata:** selger, kjøper, bruktimport, tilbehør, serviceavtale og tidligere skader.
 - **Bilparken:** tidslinje over alle eierskap og total kostnad per år, med drift og verditap fordelt jevnt over eierperioden.
 
