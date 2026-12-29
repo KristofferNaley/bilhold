@@ -6,6 +6,7 @@ import { loggUt } from "@/app/login/actions";
 import { BekreftKnapp } from "@/components/knapper";
 import type { KontoData } from "@/lib/konto";
 import { tid } from "@/lib/tid";
+import { KmVarsel } from "./KmVarsel";
 import { AAPNE_KONTO } from "./KontoKnapp";
 import { FristSkjema, PassordSkjema, ProfilSkjema } from "./Skjemaer";
 
@@ -67,6 +68,7 @@ export function MinKonto({ data }: { data: KontoData }) {
         <Del tittel="Varsler">
           <p className="text-sm text-dempet">Garasjen viser EU-kontroll, service og påminnelser når fristen er nærmere enn dette.</p>
           <FristSkjema dager={data.fristDager} />
+          <KmVarsel />
         </Del>
 
         <Del tittel="Passord">

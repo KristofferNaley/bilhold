@@ -162,6 +162,13 @@
       "when": 1798582563207,
       "tag": "0022_fjern_budsjett",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798583207204,
+      "tag": "0023_push_varsel",
+      "breakpoints": true
     }
   ]
 }

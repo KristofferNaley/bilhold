@@ -74,8 +74,26 @@ export const appUser = pgTable("app_user", {
   sistInnlogget: timestamp("sist_innlogget", { withTimezone: true }),
   // Hvor mange dager før en frist (EU-kontroll, service, påminnelse) den vises i handlingslisten
   fristDager: integer("frist_dager").notNull().default(30),
+  // Siste måned (ÅÅÅÅ-MM) brukeren er ferdig varslet om km-stand, så varselet kommer høyst én gang i måneden
+  kmVarselMaaned: text("km_varsel_maaned"),
   opprettet: opprettet(),
 });
+
+/** Nettlesere og telefoner som har slått på push-varsler. Én rad per enhet. */
+export const pushAbonnement = pgTable(
+  "push_abonnement",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => appUser.id, { onDelete: "cascade" }),
+    endepunkt: text("endepunkt").notNull().unique(), // adressen hos Apple, Google, Mozilla eller Microsoft
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    opprettet: opprettet(),
+  },
+  (t) => [index("push_abonnement_user_idx").on(t.userId)],
+);
 
 export const vehicleMember = pgTable(
   "vehicle_member",

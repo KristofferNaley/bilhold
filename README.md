@@ -64,6 +64,15 @@ Hver bruker har egne biler og ser bare dem. Det finnes ingen åpen registrering.
 - **Kontraktsdata:** selger, kjøper, bruktimport, tilbehør, serviceavtale og tidligere skader.
 - **Bilparken:** tidslinje over alle eierskap og total kostnad per år, med drift og verditap fordelt jevnt over eierperioden.
 
+## Månedlig varsel om km-stand
+
+Appen kan sende et push-varsel den 1. hver måned kl. 9 om å legge inn km-stand, så hver måned får riktig tall på fanen Kjørelengde. Varselet åpner registreringen. Biler som har fått en avlesning de siste tre dagene, hoppes over.
+
+- **Slå på:** Min konto → Varsler, på hver enhet som skal ha varselet. Du får en bekreftelse med en gang.
+- **iPhone og iPad:** krever iOS 16.4 eller nyere, og at Bilhold er lagt på Hjem-skjermen og åpnet derfra.
+- **Krav:** HTTPS, og at serveren når varslingstjenesten til nettleseren (Apple, Google, Mozilla eller Microsoft). Innholdet er kryptert, så tjenesten ikke kan lese det.
+- **Nøkler:** lages automatisk og lagres kryptert i databasen. Byttes `APP_SECRET`, må varsler slås på igjen.
+
 ## HTTPS og tilgang utenfra
 
 Appen lytter bare på `127.0.0.1:3013`. Sett en omvendt proxy med HTTPS foran den, for eksempel Caddy, Nginx eller en Cloudflare-tunnel. Proxyen må sende `X-Forwarded-Proto` og `Host` (eller `X-Forwarded-Host`) videre. Sett `APP_URL` til den offentlige adressen. Skal appen nås direkte på et lukket hjemmenett, kan du sette `APP_BIND=0.0.0.0`, men da går passord ukryptert.

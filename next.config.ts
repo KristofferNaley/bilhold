@@ -4,7 +4,7 @@ import type { NextConfig } from "next";
 const MAKS_BODY = "64mb";
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: ["sharp", "pg", "heic-convert"],
+  serverExternalPackages: ["sharp", "pg", "heic-convert", "web-push"],
   poweredByHeader: false,
   // Appen er eksponert via Cloudflare-tunnel; enkle sikkerhetsheadere på alle svar
   async headers() {
