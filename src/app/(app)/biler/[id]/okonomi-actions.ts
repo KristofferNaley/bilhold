@@ -1,9 +1,9 @@
 "use server";
-/** Budsjett, lading og gjentakende poster på bilsiden og Kostnader. Logikken ligger i tjenestelaget. */
+/** Lading og gjentakende poster på bilsiden og Kostnader. Logikken ligger i tjenestelaget. */
 import { revalidatePath } from "next/cache";
 import { krevBruker } from "@/lib/auth";
 import { KATEGORIER, LADESTEDER, type Ladested } from "@/lib/kategorier";
-import { endrePost, opprettPost, registrerLading, settBudsjett, slettPost, type BudsjettType } from "@/lib/okonomi-tjenester";
+import { endrePost, opprettPost, registrerLading, slettPost } from "@/lib/okonomi-tjenester";
 import * as s from "@/lib/skjema";
 import type { SkjemaState } from "@/components/Skjema";
 
@@ -21,35 +21,6 @@ function bilId(f: FormData): number {
   const id = s.id(f, "vehicle_id");
   if (!id) throw new s.Valideringsfeil("Ukjent bil.");
   return id;
-}
-
-export async function lagreBudsjett(_p: SkjemaState, f: FormData): Promise<SkjemaState> {
-  const bruker = await krevBruker();
-  try {
-    const id = bilId(f);
-    const type = (s.tekst(f, "type") ?? "samlet") as "samlet" | "hendelse" | "lopende";
-    if (!["samlet", "hendelse", "lopende"].includes(type)) throw new s.Valideringsfeil("Ugyldig type.");
-    const aar = s.heltall(f, "aar", "År", 2000, 2100);
-    if (!aar) throw new s.Valideringsfeil("År må fylles ut.");
-    const belop = s.paakrevdBelop(f, "belop", "Budsjett");
-    await settBudsjett(bruker.id, id, aar, (type === "samlet" ? null : type) as BudsjettType, belop);
-    oppdater(id);
-    return { ok: "Budsjettet er lagret." };
-  } catch (e) {
-    return feil(e);
-  }
-}
-
-export async function fjernBudsjett(f: FormData): Promise<void> {
-  const bruker = await krevBruker();
-  try {
-    const id = bilId(f);
-    const t = s.tekst(f, "type");
-    await settBudsjett(bruker.id, id, Number(f.get("aar")), t === "hendelse" || t === "lopende" ? t : null, null);
-    oppdater(id);
-  } catch (e) {
-    if (!(e instanceof s.Valideringsfeil)) throw e;
-  }
 }
 
 export async function lagreLading(_p: SkjemaState, f: FormData): Promise<SkjemaState> {

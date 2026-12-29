@@ -15,13 +15,12 @@ export interface Avtalepris {
   tfaIPremien: boolean;
 }
 
-/** Beløp per trekk. Er avgiften del av premien, trekkes den fra, så summen av de to er det brukeren betaler. */
-export function avtaleKostnad(a: Avtalepris): { forsikring: number; avgift: number } {
-  const mnd = MND_PER_PERIODE[a.betaling];
-  const trekk = Math.round((a.premie * mnd) / 12);
-  const avgift = a.tfaBelop && a.tfaFrekvens ? Math.round((a.tfaBelop * mnd) / MND_PER_PERIODE[a.tfaFrekvens]) : 0;
-  return { forsikring: a.tfaIPremien ? trekk - avgift : trekk, avgift };
-}
+/** Avgiften per trekk når den kommer i tillegg til premien. Er den med i premien, er tillegget 0. */
+export const avgiftITillegg = (a: Omit<Avtalepris, "premie">): number =>
+  !a.tfaIPremien && a.tfaBelop && a.tfaFrekvens ? Math.round((a.tfaBelop * MND_PER_PERIODE[a.betaling]) / MND_PER_PERIODE[a.tfaFrekvens]) : 0;
+
+/** Det brukeren betaler per trekk: premien og avgiften som ett beløp. */
+export const avtaleTrekk = (a: Avtalepris): number => Math.round((a.premie * MND_PER_PERIODE[a.betaling]) / 12) + avgiftITillegg(a);
 
 /** Siste dag en oppføring kan gjelde, ut fra datopresisjonen. */
 const sluttPaa = (e: { dato: string; datoPresisjon: DatoPresisjon }) =>

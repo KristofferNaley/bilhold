@@ -22,13 +22,12 @@ import { MaanedsStolper } from "@/components/bil/MaanedsStolper";
 import { SisteHendelser } from "@/components/bil/SisteHendelser";
 import { HovedbildeVelger } from "@/components/HovedbildeVelger";
 import { krevBruker } from "@/lib/auth";
-import { hentBudsjetter, poster as hentPoster } from "@/lib/okonomi-tjenester";
+import { poster as hentPoster } from "@/lib/okonomi-tjenester";
 import { oreTilInput } from "@/lib/skjema";
 import { BilFaner, lesBilFane } from "@/components/bil/Faner";
 import { ForsikringKort, GrenseRaad, Grensebruk } from "@/components/bil/ForsikringKort";
 import { KmMaaneder } from "@/components/bil/KmMaaneder";
 import { KmTabell } from "@/components/bil/KmTabell";
-import { BudsjettKort } from "@/components/bil/BudsjettKort";
 import { KostnaderFane, lesKostnadFilter } from "@/components/bil/KostnaderFane";
 import { RedigerModal, type Seksjon } from "./RedigerModal";
 import { AvtaleModal, type AvtaleSkjemaData } from "./AvtaleModal";
@@ -88,7 +87,7 @@ export default async function BilSide({ params, searchParams }: PageProps<"/bile
   const kostnadFilter = lesKostnadFilter(sp.filter);
   const redigerSeksjon = (["grunndata", "kjop", "visning"] as const).find((x) => x === sp.rediger) as Seksjon | undefined;
   const vistRedigering = skriv && redigerSeksjon ? (sp.vrak === "1" ? ("kjop" as Seksjon) : redigerSeksjon) : null;
-  const [budsjetter, postListe] = await Promise.all([hentBudsjetter(bruker.id, bil.id), hentPoster(bruker.id, bil.id)]);
+  const postListe = await hentPoster(bruker.id, bil.id);
   const leverandorer = fane === "dokumenter" ? await tidligereVerksteder(bruker.id) : [];
   const kmAvl = [...d.avlesninger];
   const avtaler = avtalerMedKm(d.avtaler, kmAvl, idag);
@@ -423,7 +422,6 @@ export default async function BilSide({ params, searchParams }: PageProps<"/bile
       {fane === "kostnader" && (
         <div className="space-y-6">
           <KostnaderFane bilId={bil.id} entries={d.entries} filter={kostnadFilter} vedleggPerEntry={vedleggPerEntry} idag={idag} periode={typeof sp.periode === "string" ? sp.periode : undefined} maaned={typeof sp.maaned === "string" ? sp.maaned : undefined} />
-          <BudsjettKort bilId={bil.id} idag={idag} entries={d.entries} budsjetter={budsjetter} skriv={skriv} />
           <section className="card flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="h2">Faste kostnader</h2>

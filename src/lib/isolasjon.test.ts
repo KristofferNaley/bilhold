@@ -65,7 +65,7 @@ describe.skipIf(!url)("isolasjon mellom brukere (database)", async () => {
       await Promise.all([
         db.select().from(s.vehicle).where(eq(s.vehicle.id, bilB)),
         db.select().from(s.vehicleMember).where(eq(s.vehicleMember.vehicleId, bilB)),
-        ...[s.entry, s.attachment, s.odometerReading, s.valuation, s.reminder, s.gjentakendePost, s.budsjett, s.importLogg, s.slettetOppforing, s.opplastingslenke, s.forsikringsavtale].map((tab) =>
+        ...[s.entry, s.attachment, s.odometerReading, s.valuation, s.reminder, s.gjentakendePost, s.importLogg, s.slettetOppforing, s.opplastingslenke, s.forsikringsavtale].map((tab) =>
           db.select().from(tab).where(eq(tab.vehicleId, bilB)).orderBy(tab.id),
         ),
         db.select().from(s.kandidat).where(eq(s.kandidat.userId, B.id)),
@@ -141,7 +141,6 @@ describe.skipIf(!url)("isolasjon mellom brukere (database)", async () => {
       create_upload_link: [{ car_id: bilB }, { car_id: bilA, entry_id: oppf }],
       set_document_type: [{ document_id: vedlegg, document_type: "faktura" }],
       update_document: [{ document_id: vedlegg, name: "tatt" }],
-      set_budget: [{ car_id: bilB, year: 2026, amount_kr: 1 }],
       upsert_recurring: [{ car_id: bilB, recurring_id: post, amount_kr: 1 }, { car_id: bilA, recurring_id: post, amount_kr: 1 }],
       upsert_insurance: [{ car_id: bilB, start_date: "2026-06-01" }, { car_id: bilB, insurance_id: avtale, insurance_company: "tatt" }, { car_id: bilA, insurance_id: avtale, insurance_company: "tatt" }],
       add_charging: [{ car_id: bilB, date: "2026-06-01", kwh: 1, amount_kr: 1, location: "hjemme" }],
@@ -183,9 +182,9 @@ describe.skipIf(!url)("isolasjon mellom brukere (database)", async () => {
     // Handlingene svarer med feil, redirect eller ingenting; det avgjørende er at Bs data står urørt
     const prov = (p: Promise<unknown>) => p.catch(() => {});
     const felt = { vehicle_id: bilB, id: bilB, attachment_id: vedlegg, aktiv: 0, post_id: post, dato: "2026-06-01", date: "2026-06-01", km: 9999, verdi: 1, belop: 1, aar: 2026, kwh: 1, sted: "hjemme", type: "solgt", pris: 1, kategori: "service", frekvens: "aarlig", start_dato: "2026-01-01", regnr: "XX00000", merke: "x", modell: "x", status: "aktiv", intervall_mnd: 1 };
-    for (const h of [bil.settHovedbilde, bil.fjernHovedbilde, bil.slettVedlegg, biler.slettBil, modal.angreAvslutning, oko.fjernBudsjett, oko.settPostAktiv, oko.fjernPost, konto.gjenopprettBilAction]) await prov(h(skjema(felt)));
+    for (const h of [bil.settHovedbilde, bil.fjernHovedbilde, bil.slettVedlegg, biler.slettBil, modal.angreAvslutning, oko.settPostAktiv, oko.fjernPost, konto.gjenopprettBilAction]) await prov(h(skjema(felt)));
     await prov(bil.lagreDokumentAction(skjema({ ...felt, tittel: "tatt" })));
-    for (const h of [bil.lagreVerdivurdering, bil.lagreKmAvlesning, bil.lagrePaaminnelse, biler.lagreBil, biler.oppdaterFraSvv, modal.lagreBilModal, modal.slettBilModal, modal.avsluttBil, oko.lagreBudsjett, oko.lagreLading, oko.lagrePost]) await prov(h(null, skjema(felt)));
+    for (const h of [bil.lagreVerdivurdering, bil.lagreKmAvlesning, bil.lagrePaaminnelse, biler.lagreBil, biler.oppdaterFraSvv, modal.lagreBilModal, modal.slettBilModal, modal.avsluttBil, oko.lagreLading, oko.lagrePost]) await prov(h(null, skjema(felt)));
     await prov(bil.slettVerdivurdering(skjema({ vehicle_id: bilA, id: verdi })));
     await prov(bil.slettKmAvlesning(skjema({ vehicle_id: bilA, id: km })));
     await prov(bil.settPaaminnelseAktiv(skjema({ vehicle_id: bilA, id: paaminnelse, aktiv: 0 })));

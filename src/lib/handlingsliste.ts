@@ -6,7 +6,6 @@
  * Hvert punkt har én knapp som går rett til riktig sted.
  */
 import { leggTilMnd, sisteDagForrigeMaaned } from "./dato";
-import { budsjettBruk } from "./budsjett";
 import { grenseAndel, kmSiste12Mnd, prognoseGrense } from "./calc/forsikring";
 import type { Avlesning } from "./calc/kmPerAar";
 import { KATEGORI_NAVN, datoKort, fmtKm, paaminnelseNavn } from "./format";
@@ -60,53 +59,7 @@ export function regelForsikringsgrense(i: {
   };
 }
 
-export interface BudsjettInput {
-  aar: number;
-  type: "hendelse" | "lopende" | null;
-  belop: number;
-}
-
-/** 2. Budsjett: mangler for neste år (fra 1. desember), eller ≥ 80 % / 100 % brukt. */
-export function regelBudsjett(i: {
-  vehicleId: number;
-  idag: string;
-  budsjetter: ReadonlyArray<BudsjettInput>;
-  /** Brukt hittil i inneværende år */
-  brukt: { samlet: number; hendelse: number; lopende: number };
-}): Punkt[] {
-  const aar = Number(i.idag.slice(0, 4));
-  const maaned = Number(i.idag.slice(5, 7));
-  const res: Punkt[] = [];
-  const href = bilHref(i.vehicleId, "?fane=kostnader#budsjett");
-  if (maaned === 12 && !i.budsjetter.some((b) => b.aar === aar + 1)) {
-    res.push({
-      id: `budsjett-mangler-${i.vehicleId}-${aar + 1}`,
-      vehicleId: i.vehicleId,
-      alvor: "bor",
-      tittel: `Budsjett for ${aar + 1} mangler`,
-      tekst: `Sett et budsjett før året begynner.`,
-      knapp: { tekst: "Sett budsjett", href },
-    });
-  }
-  const navn = { null: "Samlet budsjett", hendelse: "Budsjett for hendelser", lopende: "Budsjett for løpende" } as const;
-  for (const b of i.budsjetter.filter((x) => x.aar === aar)) {
-    const brukt = b.type === null ? i.brukt.samlet : i.brukt[b.type];
-    const bruk = budsjettBruk(brukt, b.belop);
-    if (!bruk || bruk.nivaa === "ok") continue;
-    const prosent = Math.floor(bruk.andel * 100);
-    res.push({
-      id: `budsjett-${bruk.nivaa}-${i.vehicleId}-${b.type ?? "samlet"}`,
-      vehicleId: i.vehicleId,
-      alvor: bruk.nivaa === "over" ? "na" : "bor",
-      tittel: bruk.nivaa === "over" ? `${navn[b.type ?? "null"]} er brukt opp` : `${navn[b.type ?? "null"]}: ${prosent} % brukt`,
-      tekst: `${Math.round(brukt / 100).toLocaleString("nb-NO")} av ${Math.round(b.belop / 100).toLocaleString("nb-NO")} kr i ${aar}.`,
-      knapp: { tekst: "Se budsjett", href },
-    });
-  }
-  return res;
-}
-
-/** 3. Verdivurdering mangler, eller den eldste (nyeste registrerte) er over 12 mnd gammel. */
+/** 2. Verdivurdering mangler, eller den eldste (nyeste registrerte) er over 12 mnd gammel. */
 export function regelVerdivurdering(i: { vehicleId: number; sisteVurdering: string | null; idag: string }): Punkt | null {
   const ny = {
     id: `verdi-${i.vehicleId}`,
@@ -121,7 +74,7 @@ export function regelVerdivurdering(i: { vehicleId: number; sisteVurdering: stri
   return null;
 }
 
-/** 4. Løpende import (SkyttelPASS) dekker ikke hele forrige måned. `dekkerTil` null = ingen import og ingen bomdata. */
+/** 3. Løpende import (SkyttelPASS) dekker ikke hele forrige måned. `dekkerTil` null = ingen import og ingen bomdata. */
 export function regelImport(i: { vehicleId: number; dekkerTil: string | null; idag: string }): Punkt | null {
   if (!i.dekkerTil) return null;
   const maal = sisteDagForrigeMaaned(i.idag);
@@ -136,7 +89,7 @@ export function regelImport(i: { vehicleId: number; dekkerTil: string | null; id
   };
 }
 
-/** 5. Frister (EU-kontroll, service, påminnelser) innen `fristDager`, og neste frist som grå info. */
+/** 4. Frister (EU-kontroll, service, påminnelser) innen `fristDager`, og neste frist som grå info. */
 export function regelFrister(i: {
   vehicleId: number;
   forfall: ReadonlyArray<PaaminnelseMedForfall<unknown>>;
@@ -184,7 +137,7 @@ export function regelFrister(i: {
   return res;
 }
 
-/** 6. Bilen har aldri fått en km-avlesning. At den siste er gammel, eller at måneder mangler, sies det ikke fra om her. */
+/** 5. Bilen har aldri fått en km-avlesning. At den siste er gammel, eller at måneder mangler, sies det ikke fra om her. */
 export function regelKmAvlesning(i: { vehicleId: number; antall: number }): Punkt | null {
   if (i.antall > 0) return null;
   return { id: `km-${i.vehicleId}`, vehicleId: i.vehicleId, alvor: "bor", tittel: "Ingen km-avlesninger", tekst: "Registrer km-stand for å få nøkkeltall.", knapp: { tekst: "Registrer km", href: bilHref(i.vehicleId, "?fane=km") } };
@@ -201,8 +154,6 @@ export interface HandlingsBil {
   forsikringFornyelse: string | null;
   forsikringFra?: string | null;
   forsikringTil?: string | null;
-  budsjetter: BudsjettInput[];
-  brukt: { samlet: number; hendelse: number; lopende: number };
   sisteVurdering: string | null;
   importDekkerTil: string | null;
   forfall: ReadonlyArray<PaaminnelseMedForfall<unknown>>;
@@ -212,7 +163,6 @@ export interface HandlingsBil {
 export function byggHandlingsliste(b: HandlingsBil, opt: { idag: string; fristDager: number }): Punkt[] {
   const p: (Punkt | null)[] = [
     regelForsikringsgrense({ vehicleId: b.vehicleId, avlesninger: b.avlesninger, grense: b.forsikringKmGrense, fornyelse: b.forsikringFornyelse, idag: opt.idag, startKm: b.forsikringStartKm, fra: b.forsikringFra, til: b.forsikringTil }),
-    ...regelBudsjett({ vehicleId: b.vehicleId, idag: opt.idag, budsjetter: b.budsjetter, brukt: b.brukt }),
     regelVerdivurdering({ vehicleId: b.vehicleId, sisteVurdering: b.sisteVurdering, idag: opt.idag }),
     regelImport({ vehicleId: b.vehicleId, dekkerTil: b.importDekkerTil, idag: opt.idag }),
     ...regelFrister({ vehicleId: b.vehicleId, forfall: b.forfall, fristDager: opt.fristDager, idag: opt.idag }),

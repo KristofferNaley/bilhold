@@ -2,7 +2,7 @@
 import { Skjema, Send } from "@/components/Skjema";
 import { KATEGORI_NAVN } from "@/lib/format";
 import { KATEGORIER, KATEGORI_GRUPPE, LADESTEDER } from "@/lib/kategorier";
-import { lagreBudsjett, lagreLading, lagrePost } from "./okonomi-actions";
+import { lagreLading, lagrePost } from "./okonomi-actions";
 
 const STED: Record<(typeof LADESTEDER)[number], string> = { hjemme: "Hjemme", jobb: "Jobb", offentlig: "Offentlig" };
 
@@ -16,32 +16,6 @@ function Felt(props: React.InputHTMLAttributes<HTMLInputElement> & { label: stri
       </label>
       <input id={id} className="input" autoComplete="off" {...rest} />
     </div>
-  );
-}
-
-export function BudsjettSkjema({ vehicleId, aar }: { vehicleId: number; aar: number }) {
-  return (
-    <Skjema action={lagreBudsjett} className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:items-end">
-      <input type="hidden" name="vehicle_id" value={vehicleId} />
-      <div>
-        <label className="label" htmlFor="b-aar">År</label>
-        <select id="b-aar" name="aar" defaultValue={aar} className="input">
-          {[aar - 1, aar, aar + 1].map((a) => (
-            <option key={a}>{a}</option>
-          ))}
-        </select>
-      </div>
-      <div>
-        <label className="label" htmlFor="b-type">Gjelder</label>
-        <select id="b-type" name="type" className="input">
-          <option value="samlet">Samlet</option>
-          <option value="hendelse">Hendelser</option>
-          <option value="lopende">Løpende</option>
-        </select>
-      </div>
-      <Felt label="Budsjett (kr)" name="belop" inputMode="decimal" required />
-      <Send className="btn col-span-2 sm:col-span-1">Lagre budsjett</Send>
-    </Skjema>
   );
 }
 
