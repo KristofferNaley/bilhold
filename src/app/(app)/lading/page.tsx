@@ -5,9 +5,9 @@ import { entry } from "@/db/schema";
 import { krevBruker } from "@/lib/auth";
 import { bilerTilMeny, hentBil } from "@/lib/data";
 import { iDag } from "@/lib/dato";
-import { energiType } from "@/lib/calc/energi";
+import { energiType, sisteLading } from "@/lib/calc/energi";
 import { kanSkrive } from "@/lib/roller";
-import { EnergiFane } from "@/components/bil/EnergiFane";
+import { EnergiLogg, EnergiSum } from "@/components/bil/Energi";
 import { LadingSkjema } from "../biler/[id]/OkonomiSkjemaer";
 
 export const metadata = { title: "Lading og drivstoff – Bilhold" };
@@ -25,10 +25,15 @@ export default async function LadingSide({ searchParams }: { searchParams: Promi
   const valg = biler.filter((b) => medData.has(b.id) || b.aktiv);
   const valgt = valg.find((b) => String(b.id) === sp.bil) ?? valg.find((b) => b.erAktivBil && b.aktiv) ?? valg[0];
   const d = valgt ? await hentBil(valgt.id, bruker.id, idag) : null;
+  const type = energiType(d?.bil.drivstofftype ?? null);
+  const kanEndre = !!d && kanSkrive(d.rolle);
+  const kanRegistrere = kanEndre && !d.bil.salgsdato;
+  const harData = !!d && medData.has(d.bil.id);
+  const periode = typeof sp.periode === "string" ? sp.periode : undefined;
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Lading og drivstoff</h1>
+      <h1 className="text-2xl font-semibold">{d ? type.tekst : "Lading og drivstoff"}</h1>
       {!d || !valgt ? (
         <p className="text-sm text-dempet">Ingen biler med lading eller drivstoff ennå.</p>
       ) : (
@@ -47,13 +52,20 @@ export default async function LadingSide({ searchParams }: { searchParams: Promi
               ))}
             </nav>
           )}
-          <EnergiFane key={valgt.id} bilId={valgt.id} entries={d.entries} avlesninger={d.avlesninger} idag={idag} drivstofftype={d.bil.drivstofftype} periode={typeof sp.periode === "string" ? sp.periode : undefined} />
-          {kanSkrive(d.rolle) && !d.bil.salgsdato && energiType(d.bil.drivstofftype).elektrisk && (
-            <section id="ny-lading" className="card scroll-mt-4 space-y-3" aria-labelledby="lading-tittel">
-              <h2 id="lading-tittel" className="h2">Registrer lading</h2>
-              <LadingSkjema key={valgt.id} vehicleId={valgt.id} idag={idag} />
-            </section>
+          {kanRegistrere && type.fossil && (
+            <Link href={`/oppforing/ny?bil=${valgt.id}&kategori=drivstoff`} className="btn">Ny drivstoffutgift</Link>
           )}
+          {!harData && <p className="card text-sm text-dempet">{type.elektrisk ? "Ingen lading er registrert ennå." : "Ingen drivstoffutgifter er registrert ennå."}</p>}
+          <div className={`grid grid-cols-[minmax(0,1fr)] gap-5 ${harData && kanRegistrere && type.elektrisk ? "lg:grid-cols-[minmax(0,1fr)_20rem]" : ""}`}>
+            <EnergiSum bilId={valgt.id} entries={d.entries} periode={periode} />
+            {kanRegistrere && type.elektrisk && (
+              <section id="ny-lading" className="card scroll-mt-4 space-y-3" aria-labelledby="lading-tittel">
+                <h2 id="lading-tittel" className="h2">Ny lading</h2>
+                <LadingSkjema key={valgt.id} vehicleId={valgt.id} idag={idag} sist={sisteLading(d.entries)} />
+              </section>
+            )}
+          </div>
+          <EnergiLogg entries={d.entries} periode={periode} kanEndre={kanEndre} />
         </>
       )}
     </div>
