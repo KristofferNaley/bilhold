@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   byggHandlingsliste,
-  regelBudsjett,
   regelForsikringsgrense,
   regelFrister,
   regelImport,
@@ -81,30 +80,6 @@ describe("regelForsikringsgrense", () => {
     const p = regelForsikringsgrense({ ...base, avlesninger: avl, grense: 20_000 })!;
     expect(p.alvor).toBe("na");
     expect(p.tittel).toMatch(/Over/);
-  });
-});
-
-describe("regelBudsjett", () => {
-  const base = { vehicleId: 1, brukt: { samlet: 0, hendelse: 0, lopende: 0 } };
-  it("varsler at neste års budsjett mangler fra 1. desember, ikke før", () => {
-    expect(regelBudsjett({ ...base, idag: "2026-12-01", budsjetter: [] }).map((p) => p.id)).toEqual(["budsjett-mangler-1-2027"]);
-    expect(regelBudsjett({ ...base, idag: "2026-11-30", budsjetter: [] })).toEqual([]);
-    expect(regelBudsjett({ ...base, idag: "2026-12-20", budsjetter: [{ aar: 2027, type: null, belop: 1 }] })).toEqual([]);
-  });
-  it("gir blå ved 80 % og oransje ved 100 %", () => {
-    const b = [{ aar: 2026, type: null, belop: 100_000 }];
-    expect(regelBudsjett({ ...base, idag: "2026-06-01", budsjetter: b, brukt: { samlet: 79_999, hendelse: 0, lopende: 0 } })).toEqual([]);
-    expect(regelBudsjett({ ...base, idag: "2026-06-01", budsjetter: b, brukt: { samlet: 80_000, hendelse: 0, lopende: 0 } })[0]!.alvor).toBe("bor");
-    expect(regelBudsjett({ ...base, idag: "2026-06-01", budsjetter: b, brukt: { samlet: 100_000, hendelse: 0, lopende: 0 } })[0]!.alvor).toBe("na");
-  });
-  it("sjekker budsjett per kostnadstype mot riktig sum", () => {
-    const b = [{ aar: 2026, type: "lopende" as const, belop: 50_000 }];
-    const p = regelBudsjett({ ...base, idag: "2026-06-01", budsjetter: b, brukt: { samlet: 999_999, hendelse: 999_999, lopende: 45_000 } });
-    expect(p).toHaveLength(1);
-    expect(p[0]!.id).toContain("lopende");
-  });
-  it("ignorerer andre års budsjett", () => {
-    expect(regelBudsjett({ ...base, idag: "2026-06-01", budsjetter: [{ aar: 2025, type: null, belop: 1 }], brukt: { samlet: 100, hendelse: 0, lopende: 0 } })).toEqual([]);
   });
 });
 
@@ -191,8 +166,6 @@ describe("byggHandlingsliste", () => {
     ],
     forsikringKmGrense: 20_000,
     forsikringFornyelse: "2027-03-01",
-    budsjetter: [],
-    brukt: { samlet: 0, hendelse: 0, lopende: 0 },
     sisteVurdering: "2026-09-01",
     importDekkerTil: "2026-11-30",
     forfall: [forfall("eu_kontroll", 400, "ok")],

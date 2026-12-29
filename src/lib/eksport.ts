@@ -17,7 +17,7 @@ export async function eksportData(userId: number) {
   ).map((r) => r.id);
   const kandidater = await db.select().from(s.kandidat).where(eq(s.kandidat.userId, userId));
   const tom = ider.length === 0;
-  const [biler, oppforinger, kmAvlesninger, vedlegg, verdivurderinger, paaminnelser, fasteKostnader, budsjetter, importer, slettedeOppforinger, forsikringsavtaler] = await Promise.all([
+  const [biler, oppforinger, kmAvlesninger, vedlegg, verdivurderinger, paaminnelser, fasteKostnader, importer, slettedeOppforinger, forsikringsavtaler] = await Promise.all([
     tom ? [] : db.select().from(s.vehicle).where(inArray(s.vehicle.id, ider)),
     tom ? [] : db.select().from(s.entry).where(inArray(s.entry.vehicleId, ider)),
     tom ? [] : db.select().from(s.odometerReading).where(inArray(s.odometerReading.vehicleId, ider)),
@@ -25,12 +25,11 @@ export async function eksportData(userId: number) {
     tom ? [] : db.select().from(s.valuation).where(inArray(s.valuation.vehicleId, ider)),
     tom ? [] : db.select().from(s.reminder).where(inArray(s.reminder.vehicleId, ider)),
     tom ? [] : db.select().from(s.gjentakendePost).where(inArray(s.gjentakendePost.vehicleId, ider)),
-    tom ? [] : db.select().from(s.budsjett).where(inArray(s.budsjett.vehicleId, ider)),
     tom ? [] : db.select().from(s.importLogg).where(inArray(s.importLogg.vehicleId, ider)),
     tom ? [] : db.select().from(s.slettetOppforing).where(inArray(s.slettetOppforing.vehicleId, ider)),
     tom ? [] : db.select().from(s.forsikringsavtale).where(inArray(s.forsikringsavtale.vehicleId, ider)),
   ]);
-  return { bruker, biler, oppforinger, kmAvlesninger, vedlegg, verdivurderinger, paaminnelser, fasteKostnader, budsjetter, importer, slettedeOppforinger, forsikringsavtaler, kandidater };
+  return { bruker, biler, oppforinger, kmAvlesninger, vedlegg, verdivurderinger, paaminnelser, fasteKostnader, importer, slettedeOppforinger, forsikringsavtaler, kandidater };
 }
 
 /** Zip som strøm, så store mengder filer ikke må ligge i minnet samtidig. */

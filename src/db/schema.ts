@@ -444,23 +444,6 @@ export const kandidat = pgTable("kandidat", {
   opprettet: opprettet(),
 });
 
-/** Budsjett per bil og år. `type` null = samlet budsjett; ellers for én kostnadstype. Beløp i øre. */
-export const budsjett = pgTable(
-  "budsjett",
-  {
-    id: serial("id").primaryKey(),
-    vehicleId: integer("vehicle_id").notNull().references(() => vehicle.id, { onDelete: "cascade" }),
-    aar: integer("aar").notNull(),
-    type: kostnadstypeEnum("type"),
-    belop: integer("belop").notNull(),
-    opprettet: opprettet(),
-  },
-  (t) => [
-    uniqueIndex("budsjett_type_uq").on(t.vehicleId, t.aar, t.type).where(sql`${t.type} is not null`),
-    uniqueIndex("budsjett_samlet_uq").on(t.vehicleId, t.aar).where(sql`${t.type} is null`),
-  ],
-);
-
 export type Vehicle = typeof vehicle.$inferSelect;
 export type NewVehicle = typeof vehicle.$inferInsert;
 export type Forsikringsavtale = typeof forsikringsavtale.$inferSelect;

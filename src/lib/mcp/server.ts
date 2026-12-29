@@ -81,8 +81,8 @@ export const INSTRUKSJONER = `Bilhold er brukerens loggbok og økonomioversikt f
 - Regnr: sjekk mot svv_lookup. add_car stopper hvis SVV oppgir et annet merke/modell enn oppgitt.
 - Salg: sell_car. Vraking: scrap_car (vrakpant som pris). get_car varsler hvis SVV melder vraket på en aktiv bil.
 - Bompenger og parkering er to ulike kategorier (category: "bompenger" / "parkering"). Velg riktig; slå dem aldri sammen.
-- Forsikring: bytte av selskap registreres med upsert_insurance, så den gamle avtalen blir stående i historikken. Avtalen føres selv som fast kostnad, med trafikkforsikringsavgiften som egen post.
-- Budsjett: set_budget. Andre faste kostnader (garasjeleie, abonnement): upsert_recurring. Lading av elbil: add_charging (kWh, kr/kWh, sted). Bil du vurderer: add_candidate. «Hva må jeg gjøre?»: get_attention_list.
+- Forsikring: bytte av selskap registreres med upsert_insurance, så den gamle avtalen blir stående i historikken. Avtalen føres selv som fast kostnad, med premie og trafikkforsikringsavgift samlet i ett beløp.
+- Andre faste kostnader (garasjeleie, abonnement): upsert_recurring. Lading av elbil: add_charging (kWh, kr/kWh, sted). Bil du vurderer: add_candidate. «Hva må jeg gjøre?»: get_attention_list.
 - Sletting (delete_entry) krever confirm: true og kan angres med restore_entry i 30 dager. Spør brukeren før sletting.
 - "ikke beregnet" (null) betyr at grunnlaget mangler. Det er ikke 0.`;
 
@@ -297,7 +297,7 @@ export function lagMcpServer(baseUrl: string, userId: number): McpServer {
     {
       title: "Bilsammendrag",
       description:
-        "Detaljer for én bil: kjøp/salg (med anslag-flagg), kontraktsdata, økonomi (verditap, drift, totalt, kr/km, kr/mnd, per kategori), kjørelengde per år med forsikringsforslag, gjeldende forsikringsavtale og historikk over alle avtaler (periode, km ved start og slutt), faste kostnader (med recurring_id for upsert_recurring), årsbudsjetter, påminnelser (bare aktive biler), verdivurderinger, dokumenter og de siste oppføringene.",
+        "Detaljer for én bil: kjøp/salg (med anslag-flagg), kontraktsdata, økonomi (verditap, drift, totalt, kr/km, kr/mnd, per kategori), kjørelengde per år med forsikringsforslag, gjeldende forsikringsavtale og historikk over alle avtaler (periode, km ved start og slutt), faste kostnader (med recurring_id for upsert_recurring), påminnelser (bare aktive biler), verdivurderinger, dokumenter og de siste oppføringene.",
       inputSchema: { car_id: bilId },
       annotations: LES,
     },
@@ -309,7 +309,7 @@ export function lagMcpServer(baseUrl: string, userId: number): McpServer {
         const o = d.okonomi;
         const aktiv = !d.bil.salgsdato;
         const avtaler = avtalerMedKm(d.avtaler, d.avlesninger, iDag()).map(avtaleUt);
-        const [faste, budsjetter] = await Promise.all([okonomi.poster(userId, d.bil.id), okonomi.hentBudsjetter(userId, d.bil.id)]);
+        const faste = await okonomi.poster(userId, d.bil.id);
         const f = d.kmEstimat ? forsikringsgrense(d.kmEstimat.kmPerAar) : null;
         return ok({
           car_id: d.bil.id,
@@ -345,7 +345,6 @@ export function lagMcpServer(baseUrl: string, userId: number): McpServer {
             end_date: p.sluttDato,
             active: p.aktiv,
           })),
-          budsjetter: budsjetter.map((x) => ({ year: x.aar, cost_type: x.type ?? "samlet", amount_kr: kr(x.belop) })),
           km_naa: o.naaKm,
           kjort_km: o.kjortKm,
           kjort_km_anslag: o.kjortKmAnslag,
@@ -1136,29 +1135,7 @@ export function lagMcpServer(baseUrl: string, userId: number): McpServer {
       }),
   );
 
-  // ---------- Budsjett, faste kostnader, lading, kandidater, handlingsliste ----------
-
-  server.registerTool(
-    "set_budget",
-    {
-      title: "Sett budsjett",
-      description: "Setter (eller fjerner med amount_kr = null) årsbudsjettet for en bil, samlet eller for Hendelser/Løpende. Garasjen varsler ved 80 % og 100 % brukt.",
-      inputSchema: {
-        car_id: bilId,
-        year: z.number().int().min(2000).max(2100),
-        cost_type: z.enum(["samlet", "hendelse", "lopende"]).default("samlet"),
-        amount_kr: krBelop.nullable().describe("Budsjett i kroner for året, eller null for å fjerne"),
-      },
-      annotations: ENDRE,
-    },
-    (a) =>
-      kjor(async () => {
-        const bil = await t.velgBil(userId, a.car_id);
-        await okonomi.settBudsjett(userId, bil.id, a.year, a.cost_type === "samlet" ? null : a.cost_type, a.amount_kr == null ? null : tilOre(a.amount_kr));
-        t.oppdaterSider(bil.id);
-        return ok({ lagret: true, car_id: bil.id, aar: a.year, type: a.cost_type, budsjett_kr: a.amount_kr, lenke: lenke(`/biler/${bil.id}?fane=kostnader#budsjett`) });
-      }),
-  );
+  // ---------- Faste kostnader, lading, kandidater, handlingsliste ----------
 
   server.registerTool(
     "upsert_recurring",
@@ -1304,7 +1281,7 @@ export function lagMcpServer(baseUrl: string, userId: number): McpServer {
     {
       title: "Hva trenger oppmerksomhet?",
       description:
-        "Samme liste som «Trenger oppmerksomhet» i Garasjen: forsikringsgrense nær, budsjett, manglende/gammel verdivurdering, SkyttelPASS-import som ikke dekker forrige måned, frister og gammel km-avlesning. alvor: na (haster), bor (bør gjøres), info.",
+        "Samme liste som «Trenger oppmerksomhet» i Garasjen: forsikringsgrense nær, manglende/gammel verdivurdering, SkyttelPASS-import som ikke dekker forrige måned, frister og gammel km-avlesning. alvor: na (haster), bor (bør gjøres), info.",
       inputSchema: {},
       annotations: LES,
     },
