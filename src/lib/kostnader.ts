@@ -3,7 +3,7 @@
  * Bompenger og parkering behandles alltid som hver sin kategori: det finnes ingen «bom og parkering»-rad,
  * og samling per måned gjelder bare den ene kategorien som er valgt.
  */
-import { KATEGORI_GRUPPE, KATEGORIER, KOSTNADSGRUPPER, type DatoPresisjon, type Kategori, type Kostnadsgruppe } from "./kategorier";
+import { KATEGORI_GRUPPE, KATEGORIER, KOSTNADSGRUPPER, REPARASJONSTYPER, REPARASJONSTYPE_NAVN, type DatoPresisjon, type Kategori, type Kostnadsgruppe, type Reparasjonstype } from "./kategorier";
 import { etAarTilbake } from "./calc/kostnadsgrupper";
 
 export const FANER = ["oversikt", "hendelser", "lopende", "alle"] as const;
@@ -19,6 +19,7 @@ export interface KostnadRad {
   verksted: string | null;
   notat: string | null;
   kilde: string | null;
+  reparasjonstype?: Reparasjonstype | null;
 }
 
 export type Periode = { type: "aar"; aar: number } | { type: "12m" } | { type: "alle" };
@@ -53,11 +54,15 @@ export function raderIFane(rader: readonly KostnadRad[], fane: Fane): KostnadRad
   return g ? rader.filter((r) => KATEGORI_GRUPPE[r.kategori] === g) : [...rader];
 }
 
-/** Søk i verksted, notat og kilde, uten hensyn til store/små bokstaver. */
+/** Reparasjonstypene som er i bruk, i fast rekkefølge. */
+export const reparasjonstyperMedData = (rader: readonly KostnadRad[]): Reparasjonstype[] =>
+  REPARASJONSTYPER.filter((t) => rader.some((r) => r.kategori === "reparasjon" && r.reparasjonstype === t));
+
+/** Søk i verksted, notat, kilde og reparasjonstype, uten hensyn til store/små bokstaver. */
 export function sok(rader: readonly KostnadRad[], q: string): KostnadRad[] {
   const t = q.trim().toLowerCase();
   if (!t) return [...rader];
-  return rader.filter((r) => [r.verksted, r.notat, r.kilde].some((x) => x?.toLowerCase().includes(t)));
+  return rader.filter((r) => [r.verksted, r.notat, r.kilde, r.reparasjonstype && REPARASJONSTYPE_NAVN[r.reparasjonstype]].some((x) => x && x.toLowerCase().includes(t)));
 }
 
 /** Nyeste først. */

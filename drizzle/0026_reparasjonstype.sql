@@ -1,0 +1,2 @@
+CREATE TYPE "public"."reparasjonstype" AS ENUM('bremser', 'batteri_12v', 'elektronikk', 'karosseri', 'annet');--> statement-breakpoint
+ALTER TABLE "entry" ADD COLUMN "reparasjonstype" "reparasjonstype";

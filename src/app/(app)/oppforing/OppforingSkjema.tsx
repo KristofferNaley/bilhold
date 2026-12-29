@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { lastOpp } from "@/lib/opplasting-klient";
 import { Skjema, Send } from "@/components/Skjema";
-import { DATO_PRESISJONER, KATEGORIER, KATEGORI_GRUPPE, KILDE_FORSLAG, type DatoPresisjon, type Kategori } from "@/lib/kategorier";
+import { DATO_PRESISJONER, KATEGORIER, KATEGORI_GRUPPE, KILDE_FORSLAG, REPARASJONSTYPER, REPARASJONSTYPE_NAVN, type DatoPresisjon, type Kategori, type Reparasjonstype } from "@/lib/kategorier";
 import { KATEGORI_KORT, km as fmtKm, paaminnelseNavn } from "@/lib/format";
 import type { Bilvalg } from "@/lib/data";
 import { lagreOppforing } from "./actions";
@@ -20,6 +20,7 @@ export interface OppforingVerdier {
   notat: string;
   dato_presisjon?: DatoPresisjon;
   kilde?: string;
+  reparasjonstype?: Reparasjonstype | null;
 }
 
 const PRESISJON_TEKST: Record<DatoPresisjon, string> = {
@@ -47,6 +48,7 @@ export function OppforingSkjema({
 }) {
   const [bilId, setBilId] = useState<number | null>(start.vehicle_id);
   const [kategori, setKategori] = useState<Kategori | "">(start.kategori);
+  const [reparasjonstype, setReparasjonstype] = useState<Reparasjonstype | "">(start.reparasjonstype ?? "");
   const [presisjon, setPresisjon] = useState<DatoPresisjon>(start.dato_presisjon ?? "dag");
   const [filer, setFiler] = useState<{ kamera: File[]; valgt: File[] }>({ kamera: [], valgt: [] });
   const [opplasting, setOpplasting] = useState<string | null>(null);
@@ -144,6 +146,27 @@ export function OppforingSkjema({
           </div>
         ))}
       </fieldset>
+
+      {kategori === "reparasjon" && (
+        <fieldset>
+          <legend className="label">
+            Hva ble reparert? <span className="font-normal muted">(valgfritt)</span>
+          </legend>
+          <div className="flex flex-wrap gap-2">
+            {(["", ...REPARASJONSTYPER] as const).map((t) => (
+              <label
+                key={t}
+                className={`inline-flex min-h-11 cursor-pointer items-center rounded-full border px-4 py-2 text-sm font-medium select-none has-focus-visible:outline-2 has-focus-visible:outline-accent ${
+                  reparasjonstype === t ? "border-accent bg-accent-mykt text-tekst ring-2 ring-accent/40" : "border-kant-sterk bg-flate"
+                }`}
+              >
+                <input type="radio" name="reparasjonstype" value={t} checked={reparasjonstype === t} onChange={() => setReparasjonstype(t)} className="sr-only" />
+                {t ? REPARASJONSTYPE_NAVN[t] : "Ikke valgt"}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
 
       <div className="grid grid-cols-2 gap-4">
         <div className="col-span-2 sm:col-span-1">

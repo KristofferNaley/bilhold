@@ -2,13 +2,14 @@ import Link from "next/link";
 import { krevBruker } from "@/lib/auth";
 import { kostnaderForBruker } from "@/lib/data";
 import { iDag } from "@/lib/dato";
-import { KATEGORI_GRUPPE, type Kategori } from "@/lib/kategorier";
+import { KATEGORI_GRUPPE, REPARASJONSTYPE_NAVN, type Kategori } from "@/lib/kategorier";
 import { KATEGORI_KORT, KATEGORI_NAVN, dato, datoMedPresisjon, kr } from "@/lib/format";
 import {
   aarMedData,
   faneSummer,
   iPeriode,
   kategorierMedData,
+  reparasjonstyperMedData,
   lesFane,
   lesKategori,
   lesPeriode,
@@ -75,7 +76,7 @@ export default async function Kostnader({ searchParams }: { searchParams: Promis
 
   const lenke = (endre: Record<string, string | null>) => {
     const p = new URLSearchParams();
-    const na: Record<string, string | null> = { bil: bilValg, periode: periodeNokkel(periode), fane, kategori: en(sp.kategori) ?? null, q: q || null, samle: samle ? null : "0", ...endre };
+    const na: Record<string, string | null> = { bil: bilValg, periode: periodeNokkel(periode), fane, kategori: en(sp.kategori) ?? null, type: "kategori" in endre ? null : (en(sp.type) ?? null), q: q || null, samle: samle ? null : "0", ...endre };
     for (const [k, v] of Object.entries(na)) if (v) p.set(k, v);
     return `/kostnader?${p.toString()}`;
   };
@@ -123,7 +124,7 @@ export default async function Kostnader({ searchParams }: { searchParams: Promis
       ) : fane === "oversikt" ? (
         <MaanedOversikt rader={bilRader} periode={periode} idag={idag} valgt={en(sp.maaned)} kolonneHref={(maaned) => lenke({ maaned, kategori: null })} listeHref={(k) => kategoriListe(bilValg, periodeNokkel(periode), k)} />
       ) : fane === "hendelser" ? (
-        <Hendelser rader={rader} q={q} skjult={{ bil: bilValg, periode: periodeNokkel(periode), fane: "hendelser", ...(en(sp.kategori) ? { kategori: en(sp.kategori)! } : {}) }} kategori={lesKategori(en(sp.kategori))} lenke={lenke} bilNavn={bilNavn} visBil={visBil} vedlegg={vedleggPerEntry} />
+        <Hendelser rader={rader} q={q} skjult={{ bil: bilValg, periode: periodeNokkel(periode), fane: "hendelser", ...(en(sp.kategori) ? { kategori: en(sp.kategori)! } : {}), ...(en(sp.type) ? { type: en(sp.type)! } : {}) }} type={en(sp.type)} kategori={lesKategori(en(sp.kategori))} lenke={lenke} bilNavn={bilNavn} visBil={visBil} vedlegg={vedleggPerEntry} />
       ) : fane === "lopende" ? (
         <Lopende rader={rader} kategori={lesKategori(en(sp.kategori))} samle={samle} lenke={lenke} bilNavn={bilNavn} visBil={visBil} idag={idag} vedlegg={vedleggPerEntry} />
       ) : (
@@ -189,7 +190,7 @@ function RadTabell({ rader, medKategori, visBil, bilNavn, vedlegg }: Felles & { 
               </td>
               {medKategori && (
                 <td className={td}>
-                  <KategoriMerke kategori={r.kategori} />
+                  <KategoriMerke kategori={r.kategori} reparasjonstype={r.reparasjonstype} />
                 </td>
               )}
               <td className={td}>
@@ -217,11 +218,13 @@ function RadTabell({ rader, medKategori, visBil, bilNavn, vedlegg }: Felles & { 
   );
 }
 
-function Hendelser({ rader, q, kategori, lenke, skjult, ...felles }: Felles & { q: string; kategori: Kategori | null; lenke: Lenke; skjult: Record<string, string> }) {
+function Hendelser({ rader, q, kategori, type, lenke, skjult, ...felles }: Felles & { q: string; type?: string; kategori: Kategori | null; lenke: Lenke; skjult: Record<string, string> }) {
   const hendelser = raderIFane(rader, "hendelser");
   const katerier = kategorierMedData(hendelser, "hendelse");
   const valgt = kategori && KATEGORI_GRUPPE[kategori] === "hendelse" ? kategori : null;
-  const vist = sok(hendelser.filter((r) => !valgt || r.kategori === valgt), q);
+  const typer = valgt === "reparasjon" ? reparasjonstyperMedData(hendelser) : [];
+  const valgtType = typer.find((t) => t === type) ?? null;
+  const vist = sok(hendelser.filter((r) => (!valgt || r.kategori === valgt) && (!valgtType || r.reparasjonstype === valgtType)), q);
   return (
     <section className="card flex flex-col gap-3.5">
       <div className="flex flex-wrap items-center gap-2">
@@ -241,6 +244,19 @@ function Hendelser({ rader, q, kategori, lenke, skjult, ...felles }: Felles & { 
           <input type="search" name="q" defaultValue={q} aria-label="Søk i hendelser" placeholder="Søk verksted, beskrivelse …" className="input min-w-56 py-2 text-sm" />
         </form>
       </div>
+      {typer.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="mr-1 text-[13px] text-dempet">Type</span>
+          <Chip href={lenke({ type: null })} aktiv={!valgtType}>
+            Alle reparasjoner
+          </Chip>
+          {typer.map((t) => (
+            <Chip key={t} href={lenke({ type: t })} aktiv={valgtType === t}>
+              {REPARASJONSTYPE_NAVN[t]}
+            </Chip>
+          ))}
+        </div>
+      )}
       {vist.length === 0 ? <p className="text-sm muted">Ingen treff.</p> : <RadTabell rader={vist} medKategori {...felles} />}
       <p className="text-[13px] text-dempet">Bompenger og parkering vises ikke her. De ligger under Løpende, hver for seg.</p>
     </section>
